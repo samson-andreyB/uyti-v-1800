@@ -138,7 +138,9 @@ window.makeMenuArt=function(c,g,ui,h) {
     const b=backdrop.getContext('2d');
     b.scale(1.2,1.2);
     b.fillStyle='#242348';b.fillRect(0,0,1600,900);
-    if(cover.naturalWidth)b.drawImage(cover,520,0,1080,900);
+    // Размер PNG известен ещё во время загрузки. Кэшируем только целую обложку.
+    ready=cover.complete && cover.naturalWidth>0;
+    if(ready)b.drawImage(cover,520,0,1080,900);
     const edge=new Path2D('M0 0H694L649 174L682 145L599 387L644 356L561 615L596 591L511 900H0Z');
     b.lineJoin='miter';b.miterLimit=4;b.strokeStyle=shadow;b.lineWidth=28;b.stroke(edge);
     const bolt=b.createLinearGradient(0,0,0,900);
@@ -165,7 +167,6 @@ window.makeMenuArt=function(c,g,ui,h) {
         b.beginPath();b.arc(x,y,size,0,2*PI);b.fill();
       }
     }
-    ready=!!cover.naturalWidth;
   }
   function backdropArt(){
     if(!ready)buildBackdrop();
