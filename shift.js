@@ -9,7 +9,7 @@ window.createShift = function (playSound, clip) {
   const g = {dt, height, deaths:0, total:0, clock:0, playing:false, tries:0, streak:0, best:0, particles:[]};
   const p = g.p = {};
   let script, exit, jumpBuffer, grace, lastStep, previousOpen;
-  let reasonVoice, reasonHint, hintVoice;
+  let reasonVoice, hintVoice;
   // Записываем только игровые команды текущей попытки. В досье остаётся
   // по одному последнему примеру на каждую причину гибели.
   let actions, origin;
@@ -67,17 +67,18 @@ window.createShift = function (playSound, clip) {
     }
     g.history.unshift(entry);
     sound('death',g.deaths);
+    g.saveProgress?.();
   }
   function kill(reason, culprit, effect='slam', voice, hint) {
     if(g.dead || g.pass) return;
     if(culprit) culprit.active=true;
     sound(effect);
-    g.tries++; record(reason,g.index+1);
     g.dead=dt; g.reason=reason;
-    reasonHint=hint ?? reason.slice(caption(reason).length).trim();
+    g.reasonHint=hint ?? reason.slice(caption(reason).length).trim();
     reasonVoice=voice;
+    g.tries++; record(reason,g.index+1);
     if(voice) sound('voice',voice);
-    showHint(reasonHint,4,true);
+    showHint(g.reasonHint,4,true);
     g.effect=effect;
     burst(p.x,p.y-60,26,'red');
   }
@@ -102,14 +103,14 @@ window.createShift = function (playSound, clip) {
   g.roomTitles=rooms.map(([title])=>title);
   if(!clip)g.awards=window.makeAwards?.(g);
   g.hunt=window.makeEggHunt?.(g,id=>g.awards?.found(id));
-  function load(index,again=false,restore=false) {
+  function load(index,again=false,restore=false,silent=false) {
     actions=[];
     heldTicks=0;
     const [title,line,setup,hint]=rooms[index];
     hintVoice=hint;
-    if(!again){g.tries=0;g.advice=false;reasonVoice=reasonHint=undefined;}
+    if(!again){g.tries=0;g.advice=false;reasonVoice=g.reasonHint=undefined;}
     g.canAsk=g.tries>=4;
-    origin={clock:g.clock,restore,reason:again?g.reason:'',reasonHint,again,tries:g.tries,advice:g.advice};
+    origin={clock:g.clock,restore,reason:again?g.reason:'',reasonHint:g.reasonHint,again,tries:g.tries,advice:g.advice};
     Object.assign(g,{index,title,line,theme:Math.floor(index/6),items:[],platforms:[],
       dead:0,pass:0,time:0,particles:[],message:'',messageTime:0,roast:false,won:false,
       reverse:false,wind:0,dim:false,flash:0,backup:false,restore});
@@ -121,8 +122,8 @@ window.createShift = function (playSound, clip) {
     g.hunt?.reset();
     previousOpen=exit.active;
     if(again) {
-      sound('respawn');
-      if(g.reason && !restore) showHint(reasonHint,4.2,true);
+      if(!silent)sound('respawn');
+      if(g.reason && !restore) showHint(g.reasonHint,4.2,true);
     } else g.reason='';
   }
   function motion(input) {
@@ -213,9 +214,10 @@ window.createShift = function (playSound, clip) {
       g.advice=!g.advice;
       if(g.advice)g.awards?.unlock('chat');
       sound('click');
-      showHint(g.reason && reasonHint,4.2,true);
+      showHint(g.reason && g.reasonHint,4.2,true);
       if(!g.advice) sound('voice');
       else if(g.reason && reasonVoice) sound('voice',reasonVoice);
+      g.saveProgress?.();
     }
     if(g.messageTime>0 && (g.messageTime<3.6 || p.dir || input.down || input.jump || !g.roast))
       g.messageTime-=dt;
@@ -241,6 +243,7 @@ window.createShift = function (playSound, clip) {
       }
       g.pass=dt; sound('pass'); burst(p.x,p.y-100,30);
       g.awards?.pass();
+      g.saveProgress?.();
     }
   }
   function retry() {
@@ -264,10 +267,17 @@ window.createShift = function (playSound, clip) {
     g.awards?.begin(0);
     load(0);
   }
-  Object.assign(g,{step,retry,reset,record,selectRoom,reactionProgress});
+  function resumeShift(state){
+    const {index,exam,continuous,won,tries,advice,reason,reasonHint}=state;
+    g.awards.begin(index,continuous,exam);
+    Object.assign(g,{tries,advice,reason,reasonHint});
+    load(index,tries>0,false,true);
+    g.won=won;
+  }
+  Object.assign(g,{step,retry,reset,record,selectRoom,resumeShift,reactionProgress});
   if(clip){
     g.history=[];g.deaths=clip.number-1;g.clock=clip.clock;g.reason=clip.reason;
-    g.tries=clip.tries||0;g.advice=!!clip.advice;reasonHint=clip.reasonHint;
+    g.tries=clip.tries||0;g.advice=!!clip.advice;g.reasonHint=clip.reasonHint;
     load(clip.index,clip.again,clip.restore);
     g.playing=true;
   }else reset();

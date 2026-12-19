@@ -59,12 +59,17 @@ window.makeAwards=function(g){
   const total=tab=>groups[tab].filter(item=>has(item.id)).length;
   const pending=[];
   let crouchTicks,route,audits;
-  const album={groups,has,total,unlock,begin,newAttempt,step,death,pass,audit,found,update,toast:null};
+  const album={groups,has,total,unlock,begin,newAttempt,step,death,pass,audit,found,update,toast:null,
+    firstUnfinished,isOpen,onRoute:()=>route>=0};
   function save(){
     if(!storage){album.persistent=false;return;}
     try{
-      storage.setItem(key,JSON.stringify({earned:[...earned],rooms:[...rooms],checks:[...checks],
-        caught:[...caught],jumps,deaths,menus,best}));
+      // Другая вкладка могла успеть открыть новые уровни и награды.
+      if(storage.getItem(key)!==raw){album.persistent=false;return;}
+      const value=JSON.stringify({earned:[...earned],rooms:[...rooms],checks:[...checks],
+        caught:[...caught],jumps,deaths,menus,best});
+      if(value!==raw)storage.setItem(key,value);
+      raw=value;
       album.persistent=true;
     }catch{album.persistent=false;}
   }
@@ -86,9 +91,24 @@ window.makeAwards=function(g){
     if(total(2)===eggs.length)award('basket');
     save();
   }
-  function begin(index){
-    route=index===0?0:-1;
-    audits=0;
+  // В старых версиях можно было пройти произвольную комнату. Учитываем
+  // только непрерывную цепочку, не стирая отдельные победы из коллекции.
+  function firstUnfinished(){
+    for(let n=1;n<=g.count;n++){
+      if(!rooms.has(n))return {index:n-1,exam:false};
+      if(n<g.count && n%6===0 && !checks.has(n/6))return {index:n,exam:true};
+    }
+    return null;
+  }
+  function isOpen(index,exam=false){
+    if(!Number.isInteger(index)||index<0||index>=g.count)return false;
+    if(exam&&(!index||index%6))return false;
+    const next=firstUnfinished();
+    return !next||index<next.index||index===next.index&&(exam||!next.exam);
+  }
+  function begin(index,continuous=index===0,exam=false){
+    route=continuous?index:-1;
+    audits=continuous?Math.floor(index/6)-Number(exam):0;
   }
   function newAttempt(){crouchTicks=0;}
   function step(){

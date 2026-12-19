@@ -17,7 +17,7 @@
   }
   const menu=ui.menu=window.makeMenu(g,ui,clear);
   const paint=window.makePainter(canvas,g,ui);
-  sfx.setVolume(ui.volume/5);
+  sfx.setVolume(ui.volume/5,ui.muted);
   sfx.setMusicVolume(ui.music/5);
   function press(id,action) {
     if(action==='sound'){menu.soundToggle();return;}
@@ -44,7 +44,9 @@
     sfx.setForeground(false);
     clear();
     if(menu.page==='game'||menu.page==='audit')menu.show('pause');
+    else g.saveProgress();
   }
+  window.addEventListener('pagehide',g.saveProgress);
   window.addEventListener('blur',loseFocus);
   window.addEventListener('focus',()=>sfx.setForeground(!document.hidden));
   document.addEventListener('visibilitychange',()=>{

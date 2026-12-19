@@ -14,6 +14,7 @@ window.makeMenu=function(g,ui,clear){
   function soundToggle(){
     ui.muted=!ui.muted;
     audio.mute(ui.muted);
+    g.saveProgress?.();
     audio.play('click');
     layout();
   }
@@ -28,10 +29,14 @@ window.makeMenu=function(g,ui,clear){
       audio.setVolume(ui.volume/5,ui.muted);
     }
     audio.play('press');
+    g.saveProgress?.();
   }
   function layout(){
     const a=m.buttons=[];
-    const b=(id,label,x,y,w,h,look='flat',number)=>a.push({id,label,x,y,w,h,look,number});
+    const b=(id,label,x,y,w,h,look='flat',number)=>{
+      const locked=look==='room'?!g.awards.isOpen(number-1):look==='exam'?!g.awards.isOpen(number,true):false;
+      a.push({id,label,x,y,w,h,look,number,locked});
+    };
     const back=()=>b('back','Назад',800,733,335,73,'back');
     switch(m.page){
       case 'audit':
@@ -131,7 +136,7 @@ window.makeMenu=function(g,ui,clear){
         b('records','Досье',1289,777,160,47,'link');
         break;
     }
-    if(!a.some(v=>v.id===m.focus))m.focus=a[0]?.id||'';
+    if(!a.some(v=>v.id===m.focus&&!v.locked))m.focus=a.find(v=>!v.locked)?.id||'';
   }
   function show(page,focus=''){
     clear();
@@ -149,6 +154,7 @@ window.makeMenu=function(g,ui,clear){
     if(page==='records'&&!focus)m.pageNo=0;
     if(page!=='replay')m.movie=null;
     layout();
+    if(['game','audit','pause','won','title'].includes(page))g.saveProgress?.();
   }
   function sub(page){
     m.returnTo=m.page;
@@ -165,17 +171,18 @@ window.makeMenu=function(g,ui,clear){
     else show(m.returnTo,m.previousFocus);
   }
   function select(step,axis){
-    let buttons=m.buttons;
+    let buttons=m.buttons.filter(b=>!b.locked);
     if(m.page==='levels'&&axis){
       const current=buttons.find(b=>b.id===m.focus);
-      buttons=buttons.filter(b=>b[axis]===current[axis]);
+      const aligned=buttons.filter(b=>b[axis]===current[axis]);
+      if(aligned.length>1)buttons=aligned;
     }
     const idx=buttons.findIndex(v=>v.id===m.focus);
     const n=buttons.length;
     if(n){m.focus=buttons[(idx+step+n)%n].id; audio.play('select');}
   }
   function follow(x,y){
-    return m.buttons.find(v=>Math.abs(x-v.x)<=v.w/2 && Math.abs(y-v.y)<=v.h/2)?.id||'';
+    return m.buttons.find(v=>!v.locked && Math.abs(x-v.x)<=v.w/2 && Math.abs(y-v.y)<=v.h/2)?.id||'';
   }
   const stampPhase=()=>m.since/.68%2;
   function stampX(){
@@ -186,17 +193,23 @@ window.makeMenu=function(g,ui,clear){
   function stampEdge(){return 1095+32*Math.sin(m.since*8.5);}
   function busy(){return m.seal || (m.hit&&m.hit.age<.53);}
   function resume(){show(m.audit?'audit':'game');}
-  function checkpoint(){
+  function prepareAudit(errors=0){
     m.audit=window.makeAudit(g.index/6,m,trap,layout,()=>{
-      g.awards?.audit(g.index/6);
       m.audit=null;
       show('game');
       audio.play('open');
+    },errors,()=>{
+      g.awards?.audit(g.index/6);
+      g.saveProgress?.();
     });
+  }
+  function checkpoint(){
+    prepareAudit();
     audio.play('flip');show('audit');
   }
   function activate(id){
     if(!id||busy())return;
+    if(m.page==='levels'&&!m.buttons.some(b=>b.id===id&&!b.locked))return;
     m.focus=id;
     audio.play('click');
     if(m.page==='awards'){
@@ -253,8 +266,9 @@ window.makeMenu=function(g,ui,clear){
       case 'check': m.checked=!m.checked; audio.play('press'); return;
       case 'sign':
         if(m.checked){
+          m.calls++;
           trap('ПЯТЬ МИНУТОК','Созвон длился до пенсии.', 'clock','alert');
-          if(++m.calls>=4)m.focus='check';
+          if(m.calls>=4)m.focus='check';
         } else {show('stamp');audio.play('flip');}
         return;
       case 'press':{
@@ -283,7 +297,7 @@ window.makeMenu=function(g,ui,clear){
       case 'back':back();return;
       case 'minus':case 'plus':changeVol(id==='plus'?1:-1);return;
       case 'musicMinus':case 'musicPlus':changeVol(id==='musicPlus'?1:-1,true);return;
-      case 'shake':case 'timer':ui[id]=!ui[id];audio.play('press');return;
+      case 'shake':case 'timer':ui[id]=!ui[id];g.saveProgress?.();audio.play('press');return;
       case 'immortal':trap('БЕССМЕРТИЕ','Функция доступна только начальству.', 'shock','zap');return;
       case 'skip':trap('ПРОПУСТИЛИ!','Через шредер. Сотрудник усвоил материал.', 'paper','paper');return;
       case 'coffee':trap('КОРПОРАТИВНЫЙ','Это был тонер. Принтер остался без обеда.', 'coffee','spring');return;
@@ -343,6 +357,7 @@ window.makeMenu=function(g,ui,clear){
     }
   }
   Object.assign(m,{activate,key,follow,update,show,back,busy,soundToggle,stampPhase,stampX,stampEdge,checkpoint});
-  show('title');
+  g.saveProgress=window.makeProgress?.(g,m,ui,prepareAudit);
+  show(g.won?'won':'title');
   return m;
 };

@@ -84,6 +84,12 @@ window.makeMenuArt=function(c,g,ui,h) {
           for(const dx of [-17,3])for(const dy of [-17,3])
             box(dx,dy,14,14,3,dx===3&&dy===3?mint:clr);
           break;
+        case 'lock':
+          shape('M-10 -2V-9A10 10 0 0 1 10 -9V-2',null,5,clr);
+          box(-16,-5,32,24,5,clr);
+          oval(0,5,3.8,3.8,white);
+          line(white,4,0,6,0,12);
+          break;
         case 'records':
           shape('M-19 -15H-5L0 -10H18V13H-19Z',gold,3.4,ink);
           box(-12,-7,26,15,2,white,2.8);
@@ -283,10 +289,10 @@ window.makeMenuArt=function(c,g,ui,h) {
       return;
     }
     if(look==='film'||look==='tile')return;
-    const focus=m.focus===id;
+    const focus=m.focus===id&&!b.locked;
     if(m.page==='levels'){
-      const {x,y,number}=b, exam=look==='exam';
-      const current=m.started&&!g.won&&id===(m.audit?'exam'+g.index:'room'+(g.index+1));
+      const {x,y,number,locked}=b, exam=look==='exam',muted='#706e83';
+      const current=!locked&&m.started&&!g.won&&id===(m.audit?'exam'+g.index:'room'+(g.index+1));
       local(x,y,0,()=>{
         if(focus||exam||id==='back'||current)
           box(-w/2,-18,w,36,9,focus?gold:current?'#b8f8de':exam?'#e4e6fa':'#d9d9e8',focus?3:0);
@@ -295,10 +301,11 @@ window.makeMenuArt=function(c,g,ui,h) {
           txt(label,13,0,23,ink);
           return;
         }
-        box(-w/2+6,-14,57,28,6,exam?'#575198':focus?ink:'#ebe8e3');
-        txt(two(number)+(exam?'+':''),-w/2+35,0,21,exam||focus?white:slate,50);
-        txt(label,-w/2+76,0,23,exam&&!focus?slate:ink,w-114,'left');
-        if(focus)icon('play',w/2-21+2*sin(7*t),0,ink,.49);
+        box(-w/2+6,-14,57,28,6,exam?(locked?muted:'#575198'):focus?ink:'#ebe8e3');
+        txt(two(number)+(exam?'+':''),-w/2+35,0,21,exam||focus?white:locked?muted:slate,50);
+        txt(label,-w/2+76,0,23,locked?muted:exam&&!focus?slate:ink,w-114,'left');
+        if(locked)icon('lock',w/2-21,0,muted,.57);
+        else if(focus)icon('play',w/2-21+2*sin(7*t),0,ink,.49);
         else if(current)oval(w/2-21,0,7,7,'#108565');
       });
       return;
@@ -401,7 +408,11 @@ window.makeMenuArt=function(c,g,ui,h) {
         txt(label,arrow?19:0,0,28,glyph,arrow?w-62:w-29);
       }else if(m.page==='title'){
         icon(id,x+56,1,ink,1.05+.14*pulse);
-        txt(label.toUpperCase(),22,1,44,ink,w-128);
+        if(id==='resume'){
+          const stage=m.audit?two(g.index)+'+ · '+window.auditTitles[m.audit.n-1]:two(g.index+1)+' · '+g.title;
+          txt(label.toUpperCase(),22,-14,38,ink,w-128);
+          txt(stage,22,22,23,'#633510',w-128);
+        }else txt(label.toUpperCase(),22,1,44,ink,w-128);
         if(focus){
           local(x-24+3*sin(t*7),0,0,()=>shape('M-23 -17L0 0L-23 17Z',gold,3));
           shine(w/2-13,y+9,13+4*sin(t*4));
@@ -409,7 +420,7 @@ window.makeMenuArt=function(c,g,ui,h) {
       }else txt(label,0,1,32,ink,w-32);
     });
   }
-  function frame(title,color=gold,w=1020,top=111,bottom=809){
+  function frame(title,color=gold,w=1020,top=111,bottom=809,subtitle=''){
     const x=800-w/2,height=bottom-top;
     // У стопки бланков двигаются только нижние листы. Координаты кнопок неизменны.
     const depth=1-(1-clamp(m.since/.21))**3;
@@ -433,8 +444,10 @@ window.makeMenuArt=function(c,g,ui,h) {
         line('#cbcde4',5,-2,-12,-2,-7);
       });
     }
-    txt(title,800,top+57,48,'#fff8cd90',w-170);
-    txt(title,800,top+54,48,ink,w-170);
+    const titleY=top+(subtitle?38:54);
+    txt(title,800,titleY+3,48,'#fff8cd90',w-170);
+    txt(title,800,titleY,48,ink,w-170);
+    if(subtitle)txt(subtitle,800,top+80,25,ink,w-220);
   }
   function divider(y,len=815){
     c.save();c.setLineDash([12,10]);
@@ -635,7 +648,9 @@ window.makeMenuArt=function(c,g,ui,h) {
     divider(664);
   }
   function levels(){
-    frame('ВЫБОР УРОВНЯ',gold,1426,77,860);
+    const hint=m.buttons.some(b=>b.locked)?'Проходи комнаты и проверки по порядку, чтобы открыть следующие.':'';
+    frame('ВЫБОР УРОВНЯ',gold,1426,77,860,m.persistent===false||!g.awards.persistent
+      ?'Браузер не сохраняет прогресс. Не закрывай вкладку до конца смены.':hint);
     const departments=['Холл','Рабочие места','Кухня','Переговорная','Серверная','Крыша'];
     const colors=['#ffc354','#80c8ff','#ff997e','#b9acff','#78e4c1','#ffbc75'];
     for(let i=0;i<departments.length;i++){
@@ -694,8 +709,9 @@ window.makeMenuArt=function(c,g,ui,h) {
     const note=m.tab===0?'Секретные достижения   '+secrets.filter(a=>album.has(a.id)).length+' / '+secrets.length:
       m.tab===1?'Отдел кадров доволен.':'По две в каждом отделе';
     txt(note,127,774,25,ink,459,'left');
-    txt(album.persistent?'Сохранено в этом браузере':'Доступно только до закрытия вкладки',127,809,22,
-      album.persistent?'#276954':'#ae3342',464,'left');
+    const saved=album.persistent&&m.persistent!==false;
+    txt(saved?'Сохранено в этом браузере':'Не удалось сохранить весь прогресс',127,809,22,
+      saved?'#276954':'#ae3342',464,'left');
     const pages=Math.ceil(group.length/6);
     if(pages>1)txt((m.sheet+1)+' / '+pages,800,789,30,ink,122);
     else{
@@ -745,6 +761,7 @@ window.makeMenuArt=function(c,g,ui,h) {
         frame('НОВАЯ СМЕНА?',coral,994,223,702);
         txt('Начать всё сначала?',800,402,41,ink,826);
         txt('Текущая комната, смерти и досье сбросятся.',800,477,30,slate,877);
+        txt('Открытые уровни и награды останутся.',800,522,27,slate,877);
         break;
     }
   }

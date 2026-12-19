@@ -1,10 +1,10 @@
 // Проверки отдела кадров. Они запускаются один раз между отделами.
 // При смерти сбрасывается только текущее испытание.
 window.auditTitles=['Автосохранение','Проверка на робота','Десерт от шефа','Отмена правок','Лифт на крышу'];
-window.makeAudit=function(n,m,trap,layout,next){
+window.makeAudit=function(n,m,trap,layout,next,errors,passed){
   'use strict';
   const sound=window.sfx.play;
-  const q={n,t:0,done:0,errors:0,chosen:0,slot:-1,step:0,lift:0,mode:'idle'};
+  const q={n,t:0,done:0,errors:errors||0,chosen:0,slot:-1,step:0,lift:0,mode:'idle'};
   // После разгона в течение t секунд скорость равномерно падает до нуля.
   const brakeTime=.45;
   const liftAt=(t,brake=0)=>.4*t*(1+t)+(.4+.8*t)*brake*(1-brake/(2*brakeTime));
@@ -29,6 +29,7 @@ window.makeAudit=function(n,m,trap,layout,next){
   }
   const ok=()=>{
     q.done=.001; m.hit=null;
+    passed?.();
     sound('take'); layout();
   };
   function fail(title,reason,kind,sfx){
