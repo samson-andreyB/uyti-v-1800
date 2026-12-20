@@ -1,5 +1,5 @@
 // Короткие реплики на сайте. Для запуска с диска в sound.js остаётся обычный Audio.
-window.makeVoiceBank=function(file){
+window.makeVoiceBank=function(context,file){
   'use strict';
   if(!/^https?:$/.test(location.protocol)||!window.fetch||!window.AudioContext)return;
 
@@ -45,10 +45,6 @@ window.makeVoiceBank=function(file){
     }
   }
 
-  // До первого жеста можно получить байты. Декодер использует тот же
-  // AudioContext, который игра разблокирует нажатием «Продолжить».
-  let context,connect;
-  const ready=new Promise(resolve=>{connect=resolve;});
   const cache=new Map();
   let queue=[],loading=0;
   async function load(id,priority){
@@ -59,9 +55,7 @@ window.makeVoiceBank=function(file){
         const response=await fetch(file(id),{signal:controller.signal,priority});
         if(!response.ok)throw new Error('HTTP '+response.status);
         const bytes=await response.arrayBuffer();
-        clearTimeout(timer);
-        const ctx=await ready;
-        return await ctx.decodeAudioData(bytes);
+        return await context.decodeAudioData(bytes);
       }catch(error){
         // Таймаут сети должен снять приглушение и пропустить запись в очереди.
         // AbortError зарезервирован для штатной остановки HTMLAudio на паузе.
@@ -144,10 +138,9 @@ window.makeVoiceBank=function(file){
     };
   }
   return {
-    connect(ctx){context=ctx;connect(ctx);},
     prepare(g,m){prepare(upcoming(g,m));},
     cancelQueue(){queue=[];},
     preview(ids){prepare(ids.slice(0,2));},
-    clip:id=>context?clip(id):new Audio(file(id))
+    clip
   };
 };

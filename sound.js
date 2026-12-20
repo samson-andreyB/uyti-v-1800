@@ -479,7 +479,7 @@
   // Все записи, кроме пяти исходных фрагментов в корне, лежат в voice/.
   const rootLines = new Set(['carpet', 'exit', 'print', 'lawyers', 'salary']);
   const voiceFile = id => (rootLines.has(id) ? 'cat-' : 'voice/') + id + '.mp3';
-  const bank = window.makeVoiceBank?.(voiceFile);
+  let bank;
   const lastLine = new Map();
   let voice, voiceId, preview = false, pending = [], aside;
   function recent(id) {
@@ -698,6 +698,15 @@
   function preloadMenu() {
     if (window.Audio) musicTrack(musicFiles.menu);
   }
+  // Создание устройства может занять несколько кадров. На заставке
+  // только готовим декодер. Выход подключаем после жеста пользователя.
+  function prepareContext() {
+    if (context) return;
+    try {
+      context = new (window.AudioContext || window.webkitAudioContext)();
+      bank = window.makeVoiceBank?.(context, voiceFile);
+    } catch { /* Если браузер требует жест, повторим при входе. */ }
+  }
   function unlock() {
     if (!unlocked && window.Audio) {
       unlocked = true;
@@ -709,12 +718,12 @@
     const file = musicSelection();
     if (unlocked && file && musicTrack(file).paused) syncMusic();
     try {
-      if (!context) {
-        context = new (window.AudioContext || window.webkitAudioContext)();
+      prepareContext();
+      if (!context) return;
+      if (!output) {
         output = context.createGain();
         output.gain.value = muted || !foreground ? 0 : volume;
         output.connect(context.destination);
-        bank?.connect(context);
       }
       if (context.state !== 'running') context.resume().catch(() => {});
       syncAmbience();
@@ -781,7 +790,7 @@
     mute(silent);
   }
   window.sfx = { preloadMenu, unlock, mute, play, setVolume, setTheme, setMusicVolume, setForeground, rewindAudit, updateScene,
-    soundtrack, previewTrack, prepareVoices:bank?.prepare, balanceVoice,
+    soundtrack, previewTrack, prepareContext, prepareVoices:(g,m)=>bank?.prepare(g,m), balanceVoice,
     get musicProgress() {
       const track = tracks.get(sample ? sample.file : theme);
       return track?.duration ? track.currentTime / track.duration : 0;

@@ -23,6 +23,7 @@
   const intro=document.getElementById('intro'), entry=document.getElementById('entry');
   const proceed=entry.querySelector('button'), sound=entry.querySelector('input');
   menu.show('intro');
+  if(!ui.muted)sfx.prepareContext();
   let preparedPage,preparedRoom;
   function prepareVoices(){
     if(ui.muted){preparedPage=null;return;}
