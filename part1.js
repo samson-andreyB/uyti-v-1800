@@ -691,7 +691,7 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         }
       },'ХР-Р-Р');
       shelf(617,823,1);
-      const inhale=1.16, sneeze=.86, pause=.34;
+      const inhale=1.16, sneeze=.9, pause=.34;
       const quiet=inhale+sneeze, second=quiet+pause, end=second+sneeze;
       let t=0;
       return ()=>{
