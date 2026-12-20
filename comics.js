@@ -34,8 +34,9 @@ window.makeComics=function(c,ui,h,halftone){
     if(m.page==='intro'||m.page==='title'){
       if(!m.started&&m.pranks<jokes.length)load(jokes[m.pranks]);
       else if(!m.started)load('meeting');
-      // Пока игрок читает комикс, загружаем остальные по одному.
-      if(m.page==='title'&&m.since>.75&&later.length&&(!background||background.complete)){
+      // Во время комикса m.since стоит. Загрузка следующих картинок
+      // должна продолжаться, даже если игрок нажал «Играть» сразу.
+      if(m.page==='title'&&(m.hit||m.since>.75)&&later.length&&(!background||background.complete)){
         const id=later.shift();
         load(id);
         background=panels[id];
