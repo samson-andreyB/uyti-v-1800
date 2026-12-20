@@ -352,7 +352,9 @@
   function loadSounds(bank) {
     if (!bank || decoded.has(bank) || !context.decodeAudioData) return;
     decoded.set(bank, null);
-    const bytes = Uint8Array.from(atob(bank.mp3), c => c.charCodeAt(0));
+    const raw = atob(bank.mp3);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     context.decodeAudioData(bytes.buffer).then(buffer => decoded.set(bank, buffer))
       .catch(() => decoded.delete(bank));
   }
@@ -467,6 +469,7 @@
   function musicTrack(file) {
     if (!tracks.has(file)) {
       const track = new Audio('music/' + file + '.mp3');
+      track.preload = 'metadata';
       track.loop = true;
       track.volume = 0;
       tracks.set(file, track);
@@ -475,38 +478,61 @@
   }
   // Все записи, кроме пяти исходных фрагментов в корне, лежат в voice/.
   const rootLines = new Set(['carpet', 'exit', 'print', 'lawyers', 'salary']);
+  const voiceFile = id => (rootLines.has(id) ? 'cat-' : 'voice/') + id + '.mp3';
+  const bank = window.makeVoiceBank?.(voiceFile);
   const lastLine = new Map();
   let voice, voiceId, preview = false, pending = [], aside;
+  function recent(id) {
+    return id !== 'cat-333' && id !== 'call-reply' && performance.now() - lastLine.get(id) < 10000;
+  }
+  function recording(id, remember = true) {
+    const line = bank ? bank.clip(id) : new Audio(voiceFile(id));
+    // Загрузка может оборваться до первого звука. Такая попытка не считается повтором.
+    if (remember) {
+      const started = () => {
+        lastLine.set(id, performance.now());
+        line.onplaying = null;
+      };
+      if ('onplaying' in line) line.onplaying = started;
+      else started();
+    }
+    return line;
+  }
 
+  function balanceVoice() {
+    const line = aside || voice;
+    const id = aside ? aside.line : voiceId;
+    if (!line || !window.voiceLines?.endings?.[id]) return;
+    const level = Math.min(1, volume * window.voiceLines.gain(id, line.currentTime));
+    if (line.volume !== level) line.volume = level;
+  }
   function syncVoice() {
     const current = aside || voice;
     if (!current) return;
     hushAmbience();
-    current.volume = volume * (window.voiceLines?.gain?.(aside ? aside.line : voiceId) ?? 1);
+    current.volume = Math.min(1, volume * (window.voiceLines?.gain?.(aside ? aside.line : voiceId, current.currentTime) ?? 1));
     if (!foreground || (!theme && !aside) || muted) current.pause();
     else if (current.paused) {
       current.play().catch(error => {
         if (error.name === 'AbortError') return;
-        if (aside === current) stopAside();
-        else if (voice === current) stopVoice();
+        if (aside === current || voice === current) current.onerror?.();
       });
     }
   }
   // Ловушки паузы имеют свою реплику. Замороженный диалог комнаты не трогаем.
   function stopAside() {
     if (!aside) return;
-    aside.onended = aside.onerror = null;
+    aside.onplaying = aside.onended = aside.onerror = null;
     aside.pause();
     aside = null;
     syncMusic();
   }
   function playAside(id) {
+    if (id && (aside?.line === id || recent(id))) return;
     stopAside();
     if (!id || !unlocked || muted) return;
     if (theme) stopVoice();
-    if (performance.now() - lastLine.get(id) < 10000) return;
-    lastLine.set(id,performance.now());
-    aside = new Audio('voice/' + id + '.mp3');
+    aside = recording(id);
     aside.line = id;
     aside.onended = aside.onerror = stopAside;
     syncVoice();
@@ -514,7 +540,7 @@
   }
   function stopVoice() {
     if (!voice) return;
-    voice.onended = voice.onerror = null;
+    voice.onplaying = voice.onended = voice.onerror = null;
     voice.pause();
     voice = null;
     voiceId = null;
@@ -525,16 +551,15 @@
   function nextLine() {
     if (!pending.length) return stopVoice();
     if (voice) {
-      voice.onended = voice.onerror = null;
+      voice.onplaying = voice.onended = voice.onerror = null;
       voice.pause();
     }
     voiceId = pending.shift();
-    if (!preview) lastLine.set(voiceId, performance.now());
-    const file = (rootLines.has(voiceId) ? 'cat-' : 'voice/') + voiceId;
-    voice = new Audio(file + '.mp3');
+    voice = recording(voiceId, !preview);
     voice.onended = nextLine;
     voice.onerror = nextLine;
     syncVoice();
+    if (preview) bank?.preview(pending);
   }
   function speak(id) {
     if (!unlocked || !id || muted) return stopVoice();
@@ -546,9 +571,7 @@
       return;
     }
     // Звонок можно повторить вручную сразу после выбора финала.
-    const phone = id === 'cat-333' || id === 'call-reply';
-    if (id === voiceId || pending.includes(id) ||
-        (!phone && performance.now() - lastLine.get(id) < 10000)) return;
+    if (id === voiceId || pending.includes(id) || recent(id)) return;
     // Галочку можно выбить за 1,47 с. Договариваем «выход справа»
     // и в естественной паузе заменяем устаревший совет реакцией.
     if (id === 'lawyers' && pending.includes('print')) {
@@ -595,6 +618,12 @@
     return sample ? sample.playing && sample.file : musicLevel && theme;
   }
   function syncMusic() {
+    // В начале комикса одновременно звучат щелчок, гибель и сама ловушка.
+    // Оставляем атаку удара и быстро убираем его хвост под голос.
+    if (output) {
+      const gain = muted || !foreground ? 0 : volume * (aside ? .26 : voice ? .55 : 1);
+      output.gain.setTargetAtTime(gain, context.currentTime, !gain ? .006 : voice || aside ? .024 : .055);
+    }
     if (!unlocked) return;
     cancelAnimationFrame(fade);
     const file = musicSelection();
@@ -615,7 +644,7 @@
     }
     const from = next.volume;
     // При нулевой громкости музыки явный запуск действует только до выхода из плеера.
-    const target = volume * (musicLevel || .6) * (voice || aside ? .20 : .36);
+    const target = volume * (musicLevel || .6) * (voice || aside ? .14 : .36);
     // Быстро освобождаем место началу фразы. При смене отдела сохраняем
     // суммарную мощность двух разных треков даже при прерванном переходе.
     const duration = (voice || aside) && !tails.length && target < from ? 85 : 350;
@@ -662,7 +691,6 @@
   }
   function setForeground(active) {
     foreground = active;
-    if (output) output.gain.setTargetAtTime(muted || !active ? 0 : volume, context.currentTime, .006);
     syncAmbience();
     syncVoice();
     syncMusic();
@@ -686,6 +714,7 @@
         output = context.createGain();
         output.gain.value = muted || !foreground ? 0 : volume;
         output.connect(context.destination);
+        bank?.connect(context);
       }
       if (context.state !== 'running') context.resume().catch(() => {});
       syncAmbience();
@@ -694,9 +723,8 @@
 
   function mute(isMuted) {
     muted = isMuted;
-    if (output) output.gain.setTargetAtTime(muted || !foreground ? 0 : volume, context.currentTime, 0.006);
     syncAmbience();
-    if (muted) {stopAside();stopVoice();}
+    if (muted) {bank?.cancelQueue();stopAside();stopVoice();}
     else syncVoice();
     syncMusic();
   }
@@ -707,7 +735,7 @@
     // В момент удара прежняя подсказка уже не актуальна. Ответ звучит сразу.
     if (name === 'reaction') {
       // Общая шутка никогда не обрывает авторскую фразу этой комнаты.
-      if (voiceId === variation || (optional && voice)) return;
+      if (voiceId === variation || (optional && voice) || recent(variation)) return;
       stopVoice();
       speak(variation);
       return followReaction(voice, variation);
@@ -753,7 +781,7 @@
     mute(silent);
   }
   window.sfx = { preloadMenu, unlock, mute, play, setVolume, setTheme, setMusicVolume, setForeground, rewindAudit, updateScene,
-    soundtrack, previewTrack,
+    soundtrack, previewTrack, prepareVoices:bank?.prepare, balanceVoice,
     get musicProgress() {
       const track = tracks.get(sample ? sample.file : theme);
       return track?.duration ? track.currentTime / track.duration : 0;

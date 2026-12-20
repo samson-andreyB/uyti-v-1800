@@ -1,6 +1,10 @@
 window.makePainter=function(canvas,game,ui) {
   'use strict';
   const c=canvas.getContext('2d',{alpha:false});
+  // Координаты игры и кнопок остаются 1600 × 900. Размер буфера выбираем
+  // по физической ширине на экране, с запасом до ближайшей ступени.
+  let viewWidth=canvas.clientWidth;
+  new ResizeObserver(([entry])=>{viewWidth=entry.contentRect.width;}).observe(canvas);
   let g=game,p=g.p;
   const bg=document.createElement('canvas'), bc=bg.getContext('2d');
   const ink='#19182c', white='#fffdf3', gold='#ffda44', coral='#ff4e59', blue='#4670ff',
@@ -1863,7 +1867,14 @@ window.makePainter=function(canvas,game,ui) {
   return function render(){
     g=ui.menu?.movie?.state||game;p=g.p;
     t=g.clock;
-    c.setTransform(1.2,0,0,1.2,0,0);
+    const pixels=Math.round(viewWidth*window.devicePixelRatio);
+    const width=pixels<=1280?1280:pixels<=1600?1600:1920;
+    if(canvas.width!==width){
+      canvas.width=width;
+      canvas.height=width*9/16;
+    }
+    const scale=width/1600;
+    c.setTransform(scale,0,0,scale,0,0);
     c.lineJoin=c.lineCap='round';
     if(ui.menu&&!ui.menu.movie&&ui.page!=='game'&&ui.page!=='pause'){
       drawMenu();
@@ -1871,9 +1882,9 @@ window.makePainter=function(canvas,game,ui) {
       notice();
       return;
     }
-    if(last!==g.index) {
-      last=g.index; bg.width=1920; bg.height=1080;
-      bc.setTransform(1.2,0,0,1.2,0,0); paintOffice=window.drawOffice(bc,g.theme,g.index);
+    if(last!==g.index||bg.width!==width) {
+      last=g.index; bg.width=width; bg.height=canvas.height;
+      bc.setTransform(scale,0,0,scale,0,0); paintOffice=window.drawOffice(bc,g.theme,g.index);
     }
     c.save();
     if(ui.shake!==false && (g.dead || g.flash)) {

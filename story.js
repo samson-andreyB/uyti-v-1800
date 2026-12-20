@@ -49,7 +49,7 @@ window.makeStoryArt=function(c,g,ui,h,menuArt){
     if(fallback)img.onerror=()=>{img.onerror=null;img.src=fallback;};
     img.src=src;return img;
   };
-  const events=atlas('story.webp'),chapters=atlas('chapters.webp'),home=atlas('goinghome.webp','home.png');
+  let events,chapters,home;
   let t,age;
   function spread(page,tint,final){
     box(0,0,1600,900,0,gradient(0,900,'#452980',night,'#6c4ac0'));
@@ -72,7 +72,8 @@ window.makeStoryArt=function(c,g,ui,h,menuArt){
     halftone(754,690,1,'#e5854438',1.25);
     const slide=ui.shake?(1-unit(age/.25))**3:0;
     local(406-85*slide,453,-.037-.06*slide,()=>{
-      const img=page==='home'?home:page<4?events:chapters;
+      const img=page==='home'?(home??=atlas('goinghome.webp','home.png')):
+        page<4?(events??=atlas('story.webp')):(chapters??=atlas('chapters.webp'));
       const cols=img===home?1:img===events?2:3;
       const cell=img===home?0:img===events?page:page-4;
       const size=img.naturalWidth/cols;

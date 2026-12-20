@@ -23,6 +23,15 @@
   const intro=document.getElementById('intro'), entry=document.getElementById('entry');
   const proceed=entry.querySelector('button'), sound=entry.querySelector('input');
   menu.show('intro');
+  let preparedPage,preparedRoom;
+  function prepareVoices(){
+    if(ui.muted){preparedPage=null;return;}
+    if(preparedPage===menu.page&&preparedRoom===g.items)return;
+    preparedPage=menu.page;
+    preparedRoom=g.items;
+    sfx.prepareVoices?.(g,menu);
+  }
+  prepareVoices();
   sound.checked=!ui.muted;
   sound.addEventListener('change',()=>menu.soundToggle());
   if(!ui.muted&&ui.music)sfx.preloadMenu();
@@ -147,6 +156,8 @@
       // Когда голос приостановлен из-за потери фокуса, комикс тоже ждёт.
       menu.update(delta);
     }
+    prepareVoices();
+    sfx.balanceVoice();
     g.awards.update(delta,menu);
     paint();
     requestAnimationFrame(frame);

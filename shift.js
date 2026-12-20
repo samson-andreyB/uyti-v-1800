@@ -219,6 +219,18 @@ window.createShift = function (playSound, clip) {
     const id='close-'+kind, n=nextTake(id,count);
     return n?id+'-'+(n+1):id;
   }
+  // Смотрим вперёд без изменения счётчиков дублей.
+  function upcomingReactions(){
+    const ids=[];
+    if(milestones.has(g.deaths+1))ids.push('special-death-'+(g.deaths+1));
+    if(!closeUps)return ids;
+    for(const kind of ['glee','escape','rage','panic','photo','bonus','paper','alert','gate','zap','slam']){
+      if(kind==='glee'?!g.tries:takes.get(kind)!==1)continue;
+      const id='close-'+kind,n=takes.get(id);
+      ids.push(n?id+'-'+(n+1):id);
+    }
+    return ids;
+  }
   // Первая встреча с каждым видом ловушки получает свою шутку. Во втором
   // кадре из трёх кот выкрикивает подпись. Смех — только на повторной ошибке.
   function deathLine(voice,show){
@@ -326,7 +338,7 @@ window.createShift = function (playSound, clip) {
     load(index,tries>0,false,true);
     g.won=won;
   }
-  Object.assign(g,{step,retry,reset,record,selectRoom,resumeShift,reactionProgress,graze,debris,alternate});
+  Object.assign(g,{step,retry,reset,record,selectRoom,resumeShift,reactionProgress,upcomingReactions,graze,debris,alternate});
   if(clip){
     g.history=[];g.deaths=clip.number-1;g.clock=clip.clock;g.reason=clip.reason;
     g.tries=clip.tries||0;g.streak=clip.streak||0;g.reasonHint=clip.reasonHint;

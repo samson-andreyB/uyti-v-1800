@@ -6,7 +6,16 @@
 <meta name="theme-color" content="#19182c">
 <title>Уйти в 18:00 — офисный платформер</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%2319182c'/%3E%3Cpath d='M4 23Q6 1 27 6ZM37 6Q58 1 60 23Z' fill='%23ff5059'/%3E%3Ccircle cx='32' cy='35' r='21' fill='%23ffda44' stroke='%23ff5059' stroke-width='5'/%3E%3Cpath d='M32 21V35L43 41' fill='none' stroke='%2319182c' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preload" href="cover.png" as="image">
+<link rel="preload" href="cover.webp" as="image" fetchpriority="high">
+<link rel="preload" href="comics/fired.webp" as="image">
+<script>
+// Первая шутка доступна сразу после заставки. Через file:// fetch недоступен.
+if(location.protocol==='https:'||location.protocol==='http:'){
+  const firstLine=document.createElement('link');
+  Object.assign(firstLine,{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:'voice/menu-fired.mp3'});
+  document.head.append(firstLine);
+}
+</script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#100f20}
@@ -46,7 +55,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;outline:0}
 </style>
 </head>
 <body>
-<img id="cover" hidden src="cover.png" alt="">
+<img id="cover" hidden src="cover.webp" fetchpriority="high" alt="">
 <main>
 <canvas inert width="1920" height="1080" aria-label="Уйти в 18:00. Для выбора в меню используйте стрелки и пробел. L — выбор уровня. Плюс и минус — развернуть и свернуть отдел. B — награды. В игре стрелки влево и вправо — бежать, вверх или пробел — прыгать, вниз — присесть.">Для игры нужен браузер с поддержкой холста.</canvas>
 <div id="intro">
@@ -70,10 +79,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;outline:0}
 <script src="office.js"></script>
 <script src="hero.js"></script>
 <script src="props.js"></script>
-<script src="voice-levels.js"></script>
+<script src="voice-levels.js?v=d8e75eb6"></script>
+<script src="voice-bank.js?v=f63f2155"></script>
 <script src="office-sounds.js"></script>
 <script src="location-sounds.js"></script>
-<script src="sound.js"></script>
+<script src="sound.js?v=e1f2fb6b"></script>
 <script src="part1.js"></script>
 <script src="part2.js"></script>
 <script src="part3.js"></script>
@@ -82,14 +92,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;outline:0}
 <script src="awards.js"></script>
 <script src="progress.js"></script>
 <script src="badges.js"></script>
-<script src="shift.js"></script>
-<script src="audits.js"></script>
-<script src="story.js"></script>
+<script src="shift.js?v=e7f95db1"></script>
+<script src="audits.js?v=9554b5bd"></script>
+<script src="story.js?v=d1962f31"></script>
 <script src="menu.js"></script>
-<script src="comics.js"></script>
-<script src="menu-art.js"></script>
+<script src="comics.js?v=251b822e"></script>
+<script src="menu-art.js?v=12b77cb8"></script>
 <script src="scene-fx.js"></script>
-<script src="paint.js"></script>
-<script src="main.js"></script>
+<script src="paint.js?v=4dd01592"></script>
+<script src="main.js?v=e23c95a3"></script>
 </body>
 </html>

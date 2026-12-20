@@ -7,9 +7,8 @@ window.makeMenuArt=function(c,g,ui,h) {
   const cream='#fff4d9',orange='#ff952c',shadow='#090922',slate='#414269',lav='#bdbfee';
   const cover=document.getElementById('cover');
   const places=new Image();
-  places.src='dept.webp';
   const coffeeBreak=new Image();
-  coffeeBreak.src='break.webp';
+  places.decoding=coffeeBreak.decoding='async';
   const sky='#72dbff';
   let t=0, lastFocus='', focusAt=0;
   const switches=new Map();
@@ -200,9 +199,9 @@ window.makeMenuArt=function(c,g,ui,h) {
   const lenses=new Path2D('M898 443Q967 410 982 420Q993 429 1001 474Q941 489 932 495Q907 493 898 443Z M1050 408Q1086 391 1145 389L1155 452L1075 463Q1057 445 1050 408Z');
   let ready=false;
   function buildBackdrop(){
-    backdrop.width=1920;backdrop.height=1080;
+    backdrop.width=c.canvas.width;backdrop.height=c.canvas.height;
     const b=backdrop.getContext('2d');
-    b.scale(1.2,1.2);
+    b.scale(backdrop.width/1600,backdrop.width/1600);
     b.fillStyle='#242348';b.fillRect(0,0,1600,900);
     // После ошибки тоже кэшируем фон, чтобы не строить растр каждый кадр.
     ready=cover.complete;
@@ -235,7 +234,7 @@ window.makeMenuArt=function(c,g,ui,h) {
     }
   }
   function backdropArt(){
-    if(!ready)buildBackdrop();
+    if(!ready||backdrop.width!==c.canvas.width)buildBackdrop();
     c.drawImage(backdrop,0,0,1600,900);
   }
   // Веки на обложке наклонены в разные стороны. Узкие зрачки кота
@@ -1304,14 +1303,24 @@ window.makeMenuArt=function(c,g,ui,h) {
       },1+.15*sin(PI*clamp(3*k)));
     });
   }
+  function pageContent(){
+    panel();
+    for(const b of m.buttons)button(b);
+  }
   function event(){
     const a=m.hit;
     if(a){
       const start=clamp(a.age/.24),end=clamp((a.age-a.duration+.24)/.24);
+      // Под непрозрачным комиксом меню не видно. Возвращаем его при
+      // затухании кадра или если картинка не загрузилась.
+      if(end>0)pageContent();
       c.save();
       c.globalAlpha=1-end**2;
       const illustrated=a.art&&comics.draw(a,start,end);
-      if(!illustrated)vectorCard(a,.44*(1-(1-start)**2)+.12*a.age/a.duration+.44*end**2);
+      if(!illustrated){
+        if(!end)pageContent();
+        vectorCard(a,.44*(1-(1-start)**2)+.12*a.age/a.duration+.44*end**2);
+      }
       local(800,(illustrated?753:730)+26*(1-start),0,()=>{
         c.globalAlpha*=start;
         const w=min(1420,max(710,a.reason.length*(illustrated?22:20)+156));
@@ -1326,6 +1335,7 @@ window.makeMenuArt=function(c,g,ui,h) {
       c.restore();
       return;
     }
+    pageContent();
     if(m.page!=='title'||m.clock>=m.exitHintUntil)return;
     const y=853+89*clamp(1-(m.exitHintUntil-m.clock)/.26);
     local(822,y,0,()=>{
@@ -1337,6 +1347,9 @@ window.makeMenuArt=function(c,g,ui,h) {
   }
   return function(){
     t=m.clock;
+    if(m.page==='levels'&&!places.src)places.src='dept.webp';
+    if(m.page==='pause'&&!coffeeBreak.src)coffeeBreak.src='break.webp';
+    comics.prepareMenu(m);
     if(m.page==='audit')comics.prepare(m.audit.n);
     else if(m.page==='levels'&&m.focus.startsWith('exam'))comics.prepare(Number(m.focus.slice(4))/6);
     if(m.page==='intro'){title();return;}
@@ -1350,8 +1363,6 @@ window.makeMenuArt=function(c,g,ui,h) {
       const shake=(1-m.hit.age*4)*9;
       c.translate(sin(125*t)*shake,cos(119*t)*shake);
     }
-    panel();
-    for(const b of m.buttons)button(b);
     event();
     c.restore();
     if(!m.hit?.art&&!['won','story','pause','replay','levels','awards','credits'].includes(m.page))counter();

@@ -18,7 +18,10 @@ window.makeAudit=function(n,m,trap,layout,next,errors,passed){
     q.t=q.swap=q.walk=0;
   }
   if(n===1){q.alertAt=1;q.limit=3;}
-  if(n===2)q.limit=1.6;
+  if(n===2){
+    q.limit=1.6;
+    if(auditMouseCards&&!auditMouseCards.src)auditMouseCards.src='captcha.webp';
+  }
   if(n===3){q.coveredAt=.7;q.limit=.9;shuffle();}
   if(n===4){
     q.edits=[3,2,0,1,0];q.limit=1.4;
@@ -199,7 +202,6 @@ const auditMouseCards=window.Image?new window.Image():null;
 if(auditMouseCards){
   auditMouseCards.decoding='async';
   auditMouseCards.fetchPriority='low';
-  auditMouseCards.src='captcha.webp';
 }
 window.drawAudit=function(c,m,h,frame,pic,halftone){
   'use strict';

@@ -24,7 +24,25 @@ window.makeComics=function(c,ui,h,halftone){
     img.fetchPriority=id==='fired'?'auto':'low';
     img.src='comics/'+id+'.webp';
   }
-  Object.keys(colors).forEach(load);
+  // На старте не конкурируем с обложкой и первой репликой за всю полосу.
+  const jokes=['fired','tie','trophy','exit'];
+  const byPage={help:'shredder',settings:'shock',pause:'coffee',form:'meeting',stamp:'stamp'};
+  const later=[...jokes.slice(1),'meeting','stamp','shock','shredder','coffee'];
+  let background;
+  function prepareMenu(m){
+    if(m.hit?.art&&!panels[m.hit.art])load(m.hit.art);
+    if(m.page==='intro'||m.page==='title'){
+      if(!m.started&&m.pranks<jokes.length)load(jokes[m.pranks]);
+      else if(!m.started)load('meeting');
+      // Пока игрок читает комикс, загружаем остальные по одному.
+      if(m.page==='title'&&m.since>.75&&later.length&&(!background||background.complete)){
+        const id=later.shift();
+        load(id);
+        background=panels[id];
+      }
+    }else if(byPage[m.page])load(byPage[m.page]);
+  }
+  prepareMenu(ui.menu);
   let active=0;
   function prepare(n){
     if(n===active)return;
@@ -228,7 +246,7 @@ window.makeComics=function(c,ui,h,halftone){
   }
   function draw(a,enter,leave){
     // При недоступной картинке оставляем векторный кадр до конца этой сцены.
-    if(last!==a){
+    if(last!==a||(!illustration&&a.age<.24)){
       last=a;
       const img=panels[a.art];
       illustration=img?.complete&&img.naturalWidth?img:null;
@@ -254,5 +272,5 @@ window.makeComics=function(c,ui,h,halftone){
     banner(a.headline,t,accent);
     return true;
   }
-  return {draw,prepare};
+  return {draw,prepare,prepareMenu};
 };

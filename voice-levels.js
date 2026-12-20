@@ -450,8 +450,17 @@ window.voiceLines=(()=>{
     'death-36-01':0.1, 'death-36-02':-3.2, 'death-36-03':-6.0, 'death-36-04':-4.2, 'death-36-05':-4.1,
     'death-36-06':-2.5
   };
-  function gain(id){
-    return Number.isFinite(trimDb[id])?10**(trimDb[id]/20):1;
+  // В этих записях после паузы голос заметно тише. Центр перехода
+  // в секундах и поправка только для второй части фразы, в дБ.
+  const endings={
+    'menu-fired':[2.04,2.5], 'menu-tie':[1.73,3], 'menu-trophy':[2,4], 'menu-meeting':[1.45,4.5],
+    'audit-mice':[1.5,3], 'audit-overshoot':[1.54,4], 'boast-6':[1.18,2.5], 'call-reply':[2.65,2.5]
+  };
+  function gain(id,time=0){
+    let db=trimDb[id]??0;
+    const tail=endings[id];
+    if(tail)db+=tail[1]*Math.max(0,Math.min(1,(time-tail[0]+.08)/.16));
+    return 10**(db/20);
   }
-  return {ids:Object.keys(levels),level,duration:id=>(levels[id]?.length||0)/20,gain};
+  return {ids:Object.keys(levels),level,duration:id=>(levels[id]?.length||0)/20,gain,endings};
 })();
