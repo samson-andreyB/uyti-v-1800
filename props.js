@@ -110,10 +110,14 @@
         path('M27 -89H66V-54L58 -60L27 -64Z','#3c38627a');
         rect(18, -15, 61, 13, 4, night, 4);
         stroke('M24 -11H51', shade, 3);
+        path('M30 -26L52 -41V-29L30 -17Z M36 -17L52 -28V-23L42 -17Z','#ffffff92');
+        stroke('M60 -33H65M60 -28H65M60 -23H65',night,2.4);
+        for(const x of [25,72])oval(x,-9,2.3,2.3,silver,1.3);
         rect(20, -128, 57, 34, 8, night, 5);
         stroke('M26 -123Q26 -125 31 -125H60',silver,2.4);
         rect(27, -122, 42, 18, 5, ink);
         rect(31, -118, 34, 9, 3, led);
+        stroke('M39 -119V-109M48 -119V-109M57 -119V-109',ink,2);
         glow(48, -114, 30, led, .32 + .46*pulse);
         rect(33 + 21*pulse, -117, 9, 6, 2.5, white);
         rect(31, -61, 23, 31, 4, ink);
@@ -128,6 +132,10 @@
           }
           stroke('M-25 -6H-112', '#fff8cfbb', 3);
           stroke('M-22 6H-113', '#78343999', 3);
+          const shine=(time*.85)%1;
+          if(shine<.5)at(-109+shine*166,0,0,()=>{
+            path('M-4 8L6 -8H13L3 8Z M6 8L16 -8H19L9 8Z','#ffffea93');
+          });
           rect(-121,-10,11,20,5,night,3);
           stroke('M-117 -5V2', white, 2.3);
           oval(0, 0, 12, 12, fade(-9,11,white,shade), 3.5);
@@ -148,11 +156,18 @@
         rect(-55, -41, 110, 39, 6, night, 5);
         rect(-45, -31, 90, 21, 4, shade, 3);
         rect(-23, -29, 46, 7, 3, ink);
+        stroke('M-47 -8H44',silver,2);
+        for(let x=-32;x<=32;x+=8)rect(x-2,-19,4,7,2,night);
         at(0, -2 * Math.abs(shake), 0, () => {
           at(0, active ? 12*phase-8 : 0, .04 * shake, () => {
             path('M-51 -66L-61 -98L-4 -108L8 -78Z', silver, 4);
             path('M-36 -72L-30 -108L36 -103L31 -73Z', white, 4);
+            path('M-46 -94L-34 -97L-32 -88L-45 -84Z','#8d99cd');
             stroke('M-21 -99L12 -96 M-22 -91L22 -87', shade, 3);
+            at(20,-94,-.32,()=>{
+              rect(-8,-8,17,14,2,'#ffe7be',1.8);
+              stroke('M-5 -2L-1 2L5 -4',red,2.8);
+            });
           });
           rect(-58, -87, 116, 46, 9, shade, 5);
           rect(-48,-84,97,8,4,night);
@@ -166,11 +181,19 @@
           oval(33, -61, 6, 6, led, 3);
           glow(33,-61,18,led,.42+.54*pulse);
           oval(31,-63,2,2,white);
-          stroke('M-14 -61H-10 M-1 -61H3 M12 -61H16', night, 4);
+          for(let i=0;i<3;i++){
+            rect(-17+i*13,-65,9,8,2,night,1.6);
+            rect(-15+i*13,-63,5,3,1,active&&i===Math.floor(phase*3)?gold:silver);
+          }
+          stroke('M-56 -51H40',shade,1.5);
           rect(-49, -47, 93, 12, 4, ink);
           path('M-39 -41H32Q29 -29 13 -25H-58Q-44 -29 -39 -41Z', white, 3);
           path('M-38 -40H30L26 -34H-42Z',silver);
           stroke('M-31 -35H10 M-36 -30H-10', shade, 2.5);
+          at(16,-33,.2,()=>{
+            oval(0,0,7,6,ruby,1.3);
+            stroke('M0 -3V0 M0 3V3.1',white,2);
+          });
           glint(57,-72,.6);
         });
         if (active) {
@@ -249,21 +272,36 @@
         at(0, 0, active ? shake * .06 : sin(time * 2.8) * .037, () => {
           path('M-29 -68L-21 -6Q-21 -2 -16 -2H16Q21 -2 21 -6L29 -68Z', white, 4);
           path('M10 -65L6 -5H18L26 -65Z', shade);
+          path('M-22 -14H19L17 -10H-21Z','#71516e85');
+          stroke('M-17 -6H7','#cfbbc0',2);
           path('M-29 -57H29L24 -16H-24Z', fade(-55,-18,'#ffe84a','#ffa225'), 3.5);
           path('M12 -55H27L22 -18H8Z', '#ff7c37');
+          for(let x=-22;x<26;x+=5){
+            at(x,-35,-x*.004,()=>stroke('M0 -18V16','#ad472730',1.7));
+          }
+          path('M-25 -57L21 -56L12 -50L-16 -51Z','#c638295c');
           stroke('M-24 -51H8M-23 -46L-21 -32','#fff8a0',2.5);
           if (active) {
-            stroke('M-16 -46L-6 -40 M16 -46L6 -40', ink, 4.5);
-            oval(0, -30, 8, 7, ink);
-            oval(0, -27, 5, 3, red);
+            mirror(()=>{
+              path('M4 -41L19 -47Q19 -31 4 -41Z',white,2.2);
+              oval(10,-41,2,2.6,ink);
+              stroke('M4 -40L18 -48', ink, 3.3);
+            });
+            path('M-12 -32Q0 -37 12 -32Q9 -19 0 -21Q-9 -19 -12 -32Z',ink,2);
+            oval(0, -26, 6, 3, red);
+            path('M-10 -31L-6 -26L-4 -32Z M4 -32L6 -26L10 -31Z',white);
             at(0,-67,0,()=>{
               c.transform(1,0,.098 * cos(time*10),.83 + .17*pulse,0,0);
               c.translate(0,67);
               path('M-29 -67C-56 -69 -74 -115 -47 -116Q-39 -118 -35 -100C-27 -98 -27 -152 -8 -130C-2 -122 -14 -107 0 -99Q17 -135 32 -119C46 -107 14 -94 27 -67Z', fade(-132,-68,'#ed862e','#742837'), 4);
               path('M-29 -70Q-45 -77 -50 -88L-33 -80Q-20 -77 -12 -97Q-3 -86 9 -87Q24 -93 26 -108Q18 -76 24 -70Z','#632239');
               stroke('M-32 -78Q-48 -91 -46 -105 M-19 -98L-13 -119 M14 -104L23 -113', '#ffcf79', 4);
+              path('M-27 -70Q-32 -80 -19 -86Q-7 -74 5 -87Q11 -84 19 -87L17 -70Z','#c45725');
+              path('M-24 -67Q-26 -80 -18 -78Q-12 -76 -7 -79Q-2 -83 4 -78Q10 -83 21 -73L23 -67Z','#ffe3aa',2.4,'#853527');
               oval(-14,-119,2.4,3.8,white);
             });
+            path('M-30 -69Q-22 -73 -7 -66Q11 -70 30 -69V-62Q20 -60 24 -48Q16 -44 16 -56Q14 -62 5 -58Q-2 -54 -14 -59L-26 -61Z',fade(-69,-50,'#c45724','#612033'),2.6);
+            stroke('M-24 -65L-14 -63M17 -64L22 -65','#ffdb84',2);
             for(let i=0; i<3; i++){
               const f = (time * 1.8 + i / 3) % 1;
               const side = i === 1 ? -1 : 1;
@@ -285,6 +323,9 @@
             stroke('M-7 -32Q0 -23 7 -32', ink, 3.3);
             path('M-29 -70L-25 -82H25L29 -70Z', fade(-82,-70,shade,night), 4);
             rect(-32, -74, 64, 10, 3, night, 4);
+            rect(-12,-86,23,5,2,night,2.4);
+            stroke('M-7 -85H5 M21 -78L22 -76',silver,1.9);
+            path('M-25 -66Q-22 -57 -15 -63H24L25 -59Q-4 -60 -26 -60Z','#71517570');
             stroke('M-24 -79H-10 M-26 -70H2 M7 -70H11', silver, 2);
             glint(-24,-79,.3);
           }
@@ -314,6 +355,8 @@
           stroke('M-25 -28V-41Q-25 -47 -15 -47H-7 M-25 -20V-15', white, 5);
           stroke('M-35 -31H35 M-35 -10H35', ink, 3);
           stroke('M-31 -28H29 M-29 -7H28', '#ffffff8a', 2);
+          path('M-17 -12L-7 -28H-2L-12 -12Z M-6 -12L3 -28H14L3 -12Z','#e7ffff68');
+          stroke('M-15 -51H13','#ffffffc0',2.4);
           glint(-23,-46,1.5);
         });
         rect(-42, -106, 84, 104, 6, fade(-77,-9,'#a7acdc',silver), 5);
@@ -322,6 +365,7 @@
         rect(-31, -75, 58, 49, 5, fade(-70,-37,ink,night), 3.5);
         rect(-33, -37, 62, 12, 3, shade, 3);
         stroke('M-28 -33H22',white,2);
+        for(let x=-25;x<24;x+=7)rect(x,-33,3,6,1,night);
         const drip = (time * .62) % 1;
         if (drip > .48) {
           const dropY = 19 * Math.max(0, (drip - .85)/.15) ** 2;
@@ -501,6 +545,17 @@
         break;
 
       case 'bot':
+        if(active)mirror(()=>{
+          // Мусор втягивается в щётки по дуге, отдельно от шлейфа турборежима.
+          for(let j=0;j<4;j++){
+            const u=(time*2+j*.25)%1;
+            at(82-48*u*u,-3-16*sin(PI*u),j+u*6,()=>{
+              c.globalAlpha*=sin(PI*u);
+              if(j%2)path('M-4 -3H2L5 2L-2 3Z',j===3?white:gold,1.3);
+              else oval(0,0,2.7,2.7,silver,1.5);
+            });
+          }
+        });
         at(0, -Math.abs(sin(time * (active ? 19 : 3))), 0, () => {
           mirror(()=>{
             at(33,-5,0,()=>{
@@ -514,11 +569,27 @@
           });
           rect(-44, -16, 88, 14, 6, night, 4);
           stroke('M-30 -6H30','#9295ba',2);
+          rect(-31,-12,62,9,3,ink);
+          for(let j=0;j<9;j++){
+            at(-29+j*6.4+3*phase,-8,0,()=>stroke('M0 2L2 -1',active?gold:shade,2.6));
+          }
+          oval(0,-36,48,9,'#fe8461',4);
           rect(-15, -49, 31, 15, 5, ruby, 4);
           rect(-8, -46, 17, 5, 2, active ? gold : red);
+          oval(0,-48,14,4,fade(-52,-44,'#ffd7af',red),2.6);
+          oval(-3,-49,7,1.4,white);
           rect(-53, -40, 106, 31, 12, fade(-40,-9,'#ff6b39','#d31946'), 5);
+          path('M-50 -22Q-49 -12 -40 -12H43Q49 -12 50 -25L43 -17H-43Z','#a21637');
+          stroke('M-30 -37H25 M34 -37H40','#ffb085',2.2);
           rect(-42, -33, 75, 20, 8, ink);
+          path('M-28 -31H-14L-28 -16H-38Z M-10 -31H-5L-18 -16H-22Z M22 -31H28L15 -16H9Z','#6dabe05e');
           if (active) {
+            mirror(()=>{
+              at(0,-21,0,()=>{
+                path('M5 0L17 -6Q20 4 5 0Z','#fa5a30');
+                oval(11,0,2.2,2.6,white);
+              });
+            });
             stroke('M-31 -27L-13 -21 M21 -27L3 -21',gold,5);
             glow(10,-23,18,gold,.36 + .42*pulse);
             glow(-20,-23,18,gold,.36 + .42*pulse);
@@ -527,6 +598,7 @@
           }
           stroke('M-45 -32L-39 -35H-33 M41 -32V-28', '#ffdb93', 3);
           rect(40, -23, 6, 5, 2, active ? gold : ruby);
+          stroke('M-48 -24V-19 M36 -27V-22',ruby,1.8);
           glow(0,-44,active ? 33 : 19,active ? red : gold,.56 + .4 * pulse);
           rect(-3 + 5*sin(time * (active ? 16 : 4)), -46,7,4,2,white);
           if (active) glint(0,-44,.05,12);

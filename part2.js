@@ -1,8 +1,8 @@
-window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,kill,say,burst,sound,height,card,pad,mat,floor,hide,reveal}){
+window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,kill,say,burst,sound,height,card,pad,mat,floor,hide,reveal,skim,moving}){
   const {min,max,sin,cos,PI}=Math;
   const clamp=x=>max(0,min(x,1));
   const art=(x,h,draw,front=false)=>add('art',x,h,'',{draw,front});
-  const impact=(x,y,n=18)=>{g.flash=.12; burst(x,y,n); sound('slam');};
+  const impact=(x,y,n=18)=>{g.flash=.12; burst(x,y,n);g.debris(x,y,g.theme===3?'paper':'chips'); sound('slam');};
   function bar(h,x,y,w,k,col,caption){
     h.light(x,y,w*.74,61,col,.42);
     h.box(x-w/2,y-15,w,40,9,h.ink);
@@ -19,7 +19,7 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
     }
   }
   return [
-    ['Четыре эспрессо','У этого кофе свой двигатель. Береги педаль газа.',()=>{
+    ['Четыре эспрессо','У меня этот кофе однажды сбежал. Аж до парковки.',()=>{
       start(262);
       door(112);
       const cup=add('mug',451,1,'БЕЗ КОФЕИНА'), pump=pad(870,0,'ТОРМОЗ');
@@ -53,29 +53,29 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       return ()=>{
         if(use(cup)){
           g.wind=550; sound('spring'); reveal(gauge);
-          say('Держи вправо покрепче.',2.8,'cat-092');
+          say('Сам бежит! Интересно, зачем «Тормозу» пружина?',2.8,'cat-092');
         }
         if(!cup.active)return;
         if(!wall.safe){
           pressure=clamp(pressure+dt*(p.dir>0?4:-1));
-          if(pressure>=1)return kill('Пульс 300. Кто ж на кофе ещё и газует?',cup,'zap');
+          if(pressure>=1)return kill('Пульс 300. Кто ж на кофе ещё и газует?',cup,'zap','death-13-01');
           if(on(pump,54)){
             pump.label='ГАЗ'; pump.red=true; pump.y-=110;
-            return kill('Тормоз оказался катапультой. Лети сам!',pump,'paper');
+            return kill('Тормоз оказался катапультой. А в полёте ты до «Тормоза» пятками достаёшь?',pump,'paper','death-13-02');
           }
           if(on(wall,wall.w/2)&&p.dir<0){
-            wall.safe=true; g.wind=0; hide(gauge); sound('press');
+            wall.safe=true; g.wind=0; hide(gauge); sound('success');
             pump.label='СДАЧА'; pump.red=true; cup.label='ДВОЙНОЙ?';
-            say('Сдача на той же кнопке.',2.8,'cat-095');
+            say('А бывший «Тормоз» теперь за кассира.',2.8,'cat-095');
           }
-          if(p.x>1432) return kill('Впечатался в стену. Есть ещё задний ход!',gate);
+          if(p.x>1432) return kill('Впечатался в стену. Я на парковке всегда даю задний ход. А ты?',gate,'slam','death-13-03');
         } else if(!pump.active && use(pump)){
           unlock();
-        } else if(on(cup,56))kill('Восьмой эспрессо. Хоронить с сахаром?',cup,'zap','cat-098','На обратном пути пройди под кофе.');
+        } else if(on(cup,56))kill('Восьмой эспрессо. Под стол мне ещё ни разу не приносили добавку.',cup,'zap','cat-098');
       };
     }],
 
-    ['Всё включено','За двоих заплачено. Третий сам за себя.',()=>{
+    ['Всё включено','Нас за столом двое. А кто заказал третий пончик?',()=>{
       start(254);
       const ds=[add('donut',463),add('donut',784,1),add('donut',1104)];
       shelf(640,917,1); shelf(1250,1540,1);
@@ -93,7 +93,9 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           if(bounce>rebound)trail(h,t,83,-27,-1,8,h.gold);
           c.scale(1,.32);
         }else{
-          tag('Я ЗА СЧЁТ!',labelX,-287,h.coral);
+          // У кассы поднимаем реплику выше дуги прыжка.
+          const lift=clamp((o.x-865)/280);
+          tag('Я ЗА СЧЁТ!',labelX,-387-87*lift*lift*(3-2*lift),h.coral);
           trail(h,t,-79,-75,1,23,h.gold);
         }
         local(0,-88+4*sin(19*t),t*(bounce?-8:4),()=>local(0,38,0,()=>window.drawProp(c,'donut',t,false,o.flavor)),2.32);
@@ -111,38 +113,42 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           local(0,-rise,0,()=>shape('M-42 2L-32 19L-22 2L-11 19L0 2L11 19L22 2L33 19L42 2Z',white,2));
         });
       });
+      jaws.bright=true; // Пончик катится перед тумбой и кнопкой на ней.
       hide(jaws);
+      moving('wheels',jaws);
       return ()=>{
         if(!bill.active){
           for(const a of ds) if(use(a,45)){
-            n++; sound('spring');
-            if(n===3)return kill('Доел последний. Теперь ты в меню.',a,'paper','cat-100','Оставь один пончик на тумбе.');
-            hide(a); say(n===1?'Осталось два пончика.':'Остался один пончик.');
+            n++;
+            if(n===3)return kill('Доел последний. У нас за обед платит тот пончик, что уцелел.',a,'paper','cat-100');
+            hide(a); sound('take'); say(n===1?'Это за тебя. А за меня?':'Слышишь? У последнего живот урчит.');
           }
           if(use(bill,62)){
-            if(n<2)return kill('Не добрал калорий. Счёт только на двоих!',bill,'paper');
+            if(n<2)return kill('Не добрал калорий. В чеке порция на каждого. Я тоже считаюсь!',bill,'paper','death-14-01');
             const meal=ds.find(x=>!x.active); hide(meal);
             jaws.x=meal.x; jaws.flavor=meal.x; reveal(jaws); sound('alert');
-            say('Оставайся у кассы!',2.8,'cat-104');
+            say('Эти чаевые сами катятся к кассе. И щёлкают зубами.',2.8,'cat-104');
           }
         }
         if(bounce&&!jaws.hidden){
           // От стены пончик возвращается блином. Верх тумб теперь безопасен.
           bounce+=dt;
           if(bounce>rebound)jaws.x-=dt*830;
-          if(near(jaws,87)&&p.y>floor-53)return kill('Возврат по чеку. Опять по ногам!',jaws);
+          skim(jaws,87,floor-53);
+          if(near(jaws,87)&&p.y>floor-53)return kill('Возврат по чеку. От стены вернулся блин. До верха тумбы не достаёт.',jaws,'slam','death-14-02');
           if(jaws.x< -100){hide(jaws); unlock(); sound('paper');}
         }else if(!jaws.hidden){
           chase+=dt;
           jaws.x+=min(1,chase*4.5)*530*dt;
+          skim(jaws,84,floor-167);
           if(near(jaws,84)&&p.y>floor-167)
-            return kill(p.y===height(1)?'Пончик достал и до кассы. Где твой прыжок?':'Закуска съела тебя. С высоты проще!',jaws);
+            return kill(p.y===height(1)?'Пончик достал и до кассы. Хорошее место для взлёта ты выбрал. А сам взлёт?':'Закуска съела тебя. С пола этот пончик выглядит куда выше, чем с тумбы.',jaws,'slam',p.y===height(1)?'death-14-03':'death-14-04');
           if(jaws.x>=1500){bounce=dt; impact(1540,floor-45); sound('spring');}
         }
       };
     }],
 
-    ['Красный кран','У такси два места. Билет продают на заднее.',()=>{
+    ['Красный кран','Кто перепутал наклейки на кранах? А что сразу я?',()=>{
       start(277); door(111,1);
       const cooler=add('cooler',822,0), red=pad(356,1,'КИПЯТОК'), blue=pad(1302,1,'ХОЛОД');
       red.red=true;
@@ -176,7 +182,7 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       // Утка двигается вместе с настоящей односторонней платформой.
       const raft=shelf(490,718,1); raft.hidden=true; raft.invisible=true;
       const duck=art(604,1,(c,o,t,h)=>{
-        const {box,oval,line,tag,white,gold,ink}=h;
+        const {box,oval,line,txt,white,gold,ink}=h;
         const surface=water.y-o.y;
         if(surface<95)oval(0,surface+10,151,17,'#17428857');
         oval(0,44,114,49,h.gradient(-3,96,'#fff485','#f39022',gold),5);
@@ -210,68 +216,74 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           c.restore();
           oval(0,surface+4,118,7,null,3,'#ecffffbf');
         }
-        if(!motion)tag(g.advice?'ТАКСИ  ↓':'ТАКСИ',0,-87,gold);
+        // Шашечки и название на борту остаются видны под ногами пассажира.
+        box(-94,1,160,26,6,gold,3);
+        for(const x of [-89,45])for(let i=0;i<4;i++)
+          box(x+i%2*8,6+Math.floor(i/2)*8,8,8,0,(i===1||i===2)?white:ink);
+        txt('ТАКСИ',-14,14,20,ink,106);
       });
       const fault=art(0,1,(c,o,t,h)=>{
         const {box,line,shape,local,gold,coral,white}=h;
         c.scale(motion,1);
         const live=ride>=shock;
-        box(-25,-8,138,20,5,live?coral:gold,4);
-        for(let x=-15;x<103;x+=20)line(h.ink,6,x,7,x+8,-3);
+        // Контакты стоят на кромке сиденья, за пассажиром и над вывеской.
+        box(-25,-21,138,18,5,live?coral:gold,4);
+        for(let x=-15;x<103;x+=20)line(h.ink,5,x,-8,x+8,-16);
         if(live){
           h.light(44,-52,122,130,coral,.7);
-          box(-25,-108,138,108,5,'#ff315353',3,coral);
+          box(-25,-108,138,87,5,'#ff315353',3,coral);
           for(let x=-2;x<100;x+=46){
-            const bolt=[x,-107,x-15*sin(50*t+x),-72,x+11,-50,x-10,-9];
+            const bolt=[x,-107,x-15*sin(50*t+x),-72,x+11,-50,x-10,-21];
             line(coral,14,...bolt);line(white,6,...bolt);
             h.shine(x,-107,10+6*cos(t*25+x));
           }
         }else{
-          line(h.ink,11,-21,-17,109,-17);
-          line(coral,6,-21,-17,-21+130*ride/shock,-17);
+          line(h.ink,11,-21,-31,109,-31);
+          line(coral,6,-21,-31,-21+130*ride/shock,-31);
           h.light(44,-77,70,69,gold,.57);
           local(44,-77,.15*sin(t*26),()=>
             shape('M-3 -33L-27 4H-5L-9 30L23 -11H4L13 -33Z',gold,5));
         }
-      },true);
+      });
       hide(fault);
+      moving('electric',fault);
       hide(water); hide(duck);
       function board(x){duck.x=x; raft.a=x-114; raft.b=x+114;}
       return ()=>{
-        if(on(blue,62))return kill(red.active?'Горячий кран всё ещё горячий. Пробка выше!':'Синий — кипяток. Сварился на испытательном.',cooler,'zap',null,red.active?'Пробка выше!':'Начни с красной кнопки.');
+        if(on(blue,62))return kill(red.active?'Горячий кран всё ещё горячий. Пробки, знаешь ли, всплывают. Даже над кипятком.':'Синий — кипяток. А у второго крана я вчера усы отморозил.',cooler,'zap',red.active?'death-15-01':'death-15-02');
         if(use(red)){
           sound('spring'); hide(cooler);
           reveal(duck); reveal(raft); reveal(water); reveal(tap); reveal(top);
           blue.label='ПОДОГРЕВ';
-          say('Верни пробку в левый кран.',2.8,'cat-111');
+          say('Пока пассажир стоит, такси тоже стоит.',2.8,'cat-111');
         }
         if(!red.active || g.exit.active)return;
         fill=min(1,fill+dt*2.85);
         water.y=floor-86*fill;
-        if(p.y>water.y+8)return kill('Кулер дал ток. Такси плавает прямо перед носом.',water,'zap');
+        if(p.y>water.y+8)return kill('Кулер дал ток. У меня лапы сухие. Я ехал на том, кто крякает.',water,'zap','death-15-03');
         if(!motion&&on(duck,125)&&p.crouch&&
           (!tap.active&&duck.x===604 || tap.active&&duck.x===1058)) {
           motion=tap.active?-1:1; ride=0; reveal(fault);
-          sound('alert'); say('Во время поездки можно вставать.',2.8,'cat-113');
+          sound('alert'); say('В этом такси самые дорогие места у хвоста.',2.8,'cat-113');
         }
         if(motion){
-          if(!p.crouch || !on(duck,130))return kill('Слетел с рейса. Утка возит только сидячих пассажиров!',duck,'paper');
+          if(!p.crouch || !on(duck,130))return kill('Слетел с рейса. Билетов на стоячие места утка не продаёт.',duck,'paper','death-15-04');
           const x=max(604,min(1058,duck.x+motion*dt*505));
           p.x+=x-duck.x; board(x);
           fault.x=x; ride+=dt;
           if(ride>=shock&&ride-dt<shock)sound('zap');
           if(ride>=shock&&(p.x-x)*motion> -25)
-            return kill('Такси с искрой. Передний край под током!',fault,'zap');
-          if(x===604||x===1058){motion=0; hide(fault); sound('press'); burst(x,floor-80);}
+            return kill('Такси с искрой. У клюва щекотно. А с другого конца хоть спи.',fault,'zap','death-15-05');
+          if(x===604||x===1058){motion=0; hide(fault); sound('success'); burst(x,floor-80);}
         }
-        if(use(tap)){say('Теперь вези пробку обратно.',2.8,'cat-116');}
+        if(use(tap)){say('Пробке пора домой. Куда теперь повернётся утка?',2.8,'cat-116');}
         if(tap.active && on(red,57)){
           hide(water); hide(duck); hide(raft); p.carry=false; unlock();
         }
       };
     }],
 
-    ['Микроволновка','Печка пищит и после «Готово». Как мой начальник.',()=>{
+    ['Микроволновка','У гриля есть холодное местечко. Жаль, оно бегает.',()=>{
       const power=pad(1290,0,'РАЗОГРЕВ'), fork=card(262,1,'ВИЛКА'), rack=pad(497,0,'МОЙКА');
       start(1080); door(1471); shelf(125,398,1); hide(fork); hide(rack);
       const radius=68, vent=98, spark=.47, discharge=1.12;
@@ -314,17 +326,35 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         local(0,0,hot?.046*sin(t*53):0,()=>{
           box(-124,-159,248,152,16,'#7870a3',6);
           box(-124,-159,239,142,14,h.gradient(-159,142,white,'#9b9bc2','#e1e9fa'),5);
+          h.shape('M-120 -63L-116 -36Q-116 -21 -99 -21L95 -23L111 -36V-63L99 -30H-102Z','#8080ab');
+          for(let x=-97;x<21;x+=10)box(x,-32,7,5,2,ink);
+          for(let y=-122;y<-30;y+=12)line(ink,2.1,117,y,120,y-3);
+          line(ink,2.6,43,-145,43,-25);
           line(white,4,-109,-152,101,-152);
           for(const x of [-93,91])box(x-10,-9,20,7,2,ink);
           box(-107,-142,144,104,11,hot?h.gradient(-141,105,'#ae3020','#ffbd43','#ff752c'):h.gradient(-141,104,'#333763',ink),5);
           if(hot)h.light(-36,-85,111,85,'#ffe355',.8);
-          h.shape('M-100 -81L-51 -138H-22L-99 -49Z M-89 -42L-9 -138H5L-74 -42Z','#e7f8ff24');
+          h.shape('M-102 -55L-87 -67H13L24 -55L18 -45H-93Z','#2e114575');
+          oval(-39,-56,58,8,hot?'#ffcd71':'#6e75a2',2);
+          oval(-39,-56,47,5,hot?'#ff9040':ink);
+          for(let i=0;i<5;i++)line(hot?'#ffdc97':'#61618b',2.2,-90+i*17,-131,-82+i*17,-131);
           line(ink,10,26,-129,26,-51);
           line(white,5,26,-125,26,-58);
           const flip=cos(sec*11)*33;
           local(-36,-68,0,()=>{
-            oval(flip/2,-7,26,17,'#fc9148',4); oval(flip/2+13,-13,9,6,gold);
-            h.shape('M-54 -6H48L33 8H-41Z',white,3);
+            local(flip/2,-9,.04*sin(t*9),()=>{
+              // Подрумяненная ножка с косточкой вращается с тарелкой.
+              local(10,-6,-.49,()=>{
+                h.shape('M0 -3H16C19 -14 30 -9 25 -2C34 3 28 11 17 4H0Z','#ffe4b2',2.6);
+                line(white,2,15,-1,22,-4);
+              });
+              h.shape('M-28 1Q-28 -18 -9 -18Q8 -18 15 -10Q23 -2 9 6Q-25 16 -28 1Z',
+                h.gradient(-18,27,'#ffd651','#a22c15','#ff6f1c'),3.5);
+              h.shape('M-23 -7Q-16 -19 -4 -15L-12 -12L-9 -10Z','#fff2ab');
+              h.shape('M-15 -4L-11 0 M-5 -9L0 -4 M3 -10L7 -7',null,2.6,'#a63614');
+            });
+            h.shape('M-54 -6H48L33 8H-41Z',h.gradient(-6,14,white,'#88b6d7'),3);
+            line(white,2.4,-39,-2,31,-2);
             if(hot)for(let i=0;i<3;i++){
               const f=(t*1.95+i/3)%1;
               local((i-1)*15+sin(t*12+i)*3,-25-31*f,0,()=>{
@@ -333,12 +363,20 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
               });
             }
           });
+          for(let y=-124;y<-50;y+=8)for(let x=-96;x<17;x+=8)oval(x,y,1.12,1.12,'#150c2c50');
+          h.shape('M-100 -81L-51 -138H-22L-99 -49Z M-89 -42L-9 -138H5L-74 -42Z','#e7f8ff30');
           box(49,-143,55,35,5,ink);
+          line('#7779a6',2,55,-139,94,-139);
+          const lights=hot?1+Math.floor(t*11)%5:0;
+          for(let i=0;i<5;i++)box(55+i*10,-103,6,3,1,i<lights?coral:'#535575');
           h.light(76,-124,43,29,hot?coral:mint,.27);
           h.txt(hot?'0:01':'0:00',76,-124,18,hot?'#ff8b76':mint,46);
           for(const y of [-83,-47]){
-            oval(74,y,13,13,hot?coral:gold,4);
-            line(white,3,69,y-5,76,y-7);
+            oval(74,y+2,15,14,'#55537c',2);
+            oval(74,y,13,13,h.gradient(y-13,26,hot?'#ff8b67':'#ffed76',hot?'#c70535':'#fe8c0c'),3.2);
+            local(74,y,(hot?2.45:.5)+(y===-83?.62:0),()=>line(ink,3.8,0,-10,0,-3));
+            line(white,2.6,66,y-4,69,y-7);
+            for(let j=0;j<4;j++)line(ink,2,93,y-8+j*5,97,y-8+j*5);
           }
           if(hot)local(0,0,0,()=>{
             for(let k=0;k<3;k++){
@@ -361,6 +399,7 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         });
       },true);
       hide(lane); hide(plate);
+      moving('fly',plate);
       art(fork.x,1,(c,o,t,h)=>{
         if(!fork.active||rack.active)return;
         const {line,light,coral,gold,white}=h;
@@ -383,16 +422,16 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       }
       return ()=>{
         if(use(power)){
-          heat(power,-1); reveal(fork); say('Играем в замри. На «пип» ни шагу!');
+          heat(power,-1); reveal(fork); say('А у зелёной полоски даже сыр не плавится.');
         }
         if(!power.active)return;
         sec+=dt;
         if(fork.active&&!rack.active){
-          if(sec>=spark&&sec-dt<spark){sound('zap');burst(fork.x,fork.y,16);}
+          if(sec>=spark&&sec-dt<spark){sound('zap');burst(fork.x,fork.y,16);g.debris(fork.x,fork.y,'electric');}
           if(sec>=spark&&p.y<floor-36)
-            return kill('Вилка под напряжением. Сразу провались сквозь полку!',oven,'zap');
+            return kill('Вилка под напряжением. Полка уже искрит, а до пола искры не долетают.',oven,'zap','death-16-01');
           if(sec>=discharge)
-            return kill('Короткое замыкание! Беги к мойке и присядь на кнопке.',oven,'zap');
+            return kill('Короткое замыкание! Вилку бы отмыть. До чего ж низкая у нас мойка!',oven,'zap','death-16-02');
           if(p.crouch&&use(rack,65)){
             p.carry=false; heat(rack,1); unlock(); sound('voice','cat-125');
           }
@@ -407,23 +446,24 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         lane.x+=dir*dt*(Math.abs(lane.x-oven.x)<vent+22?170:300);
         if(from<oven.x&&lane.x>=oven.x)serve(1638);
         if(!near(lane,radius))
-          return kill('Сам стал обедом. Держись между зелёными линиями!',oven,'zap');
+          return kill('Сам стал обедом. С двух сторон жарит. А между полосками сквозняк.',oven,'zap','death-16-03');
         if(near(oven,vent)&&!p.crouch)
-          return kill('На пару вкуснее! Под печкой можно только ползти.',oven,'alert');
+          return kill('На пару вкуснее! Я там даже усы к полу прижимаю.',oven,'alert','death-16-04');
         if(!plate.hidden){
           plate.x-=dir*dt*640;
+          skim(plate,59,floor-70);
           if(near(plate,59)&&p.y>floor-70)
-            return kill('Летающая тарелка. Перепрыгни её на бегу!',plate);
+            return kill('Летающая тарелка. Тарелка-то высоты боится. Едва выше тапок летит.',plate,'slam','death-16-05');
           if(plate.x>1680||plate.x< -80)hide(plate);
         }
         if(use(fork)){
           sec=0; hot=false; hide(lane); reveal(rack); oven.label='ГОТОВО';
-          say('Положи вилку в микроволновку. Красиво будет!',2.8,'cat-124');
+          say('Кто у нас моет вилки? У меня лапки!',2.8,'cat-124');
         }
       };
     }],
 
-    ['Доставка','У супа аллергия на перепады высоты.',()=>{
+    ['Доставка','Я однажды видел летающий суп. С потолка слизывал.',()=>{
       start(242); door(111);
       const tray=add('box',1348,2,'СУП'), counter=pad(370,0,'ОБЕД');
       shelf(842,1172,1); shelf(1076,1521,2);
@@ -474,34 +514,34 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         if(!tray.active){
           if(on(rug,83)){
             rug.label='ЛИПУЧКА';
-            return kill('Ковёр прилип к ботинкам. Без супа можно летать.',rug,'paper');
+            return kill('Ковёр прилип к ботинкам. А тень твоя пролетела над ковром и не приклеилась.',rug,'paper','death-17-01');
           }
           if(use(tray)){
-            hide(tray); reveal(soup); p.carry=true;
+            hide(tray); reveal(soup); p.carry=true; sound('take');
             rug.label='МАСЛО'; high=p.y;
             sound('voice','cat-129');
           }
         }
         if(tray.active&&!counter.active){
           soup.x=p.x; soup.y=p.y-(p.crouch?64:118);
-          if(p.jumped)return kill('Залил супом потолок. А можно было просто сойти.',soup,'paper');
+          if(p.jumped)return kill('Залил супом потолок. Мне казалось, с полки и так всё отлично падает.',soup,'paper','death-17-02');
           if(p.ground){
-            if(p.y-high>155)return kill('Суп прыгнул на два этажа. Ты курьер или лифт?',soup,'slam','cat-131','Сойди на тумбу, затем на пол.');
+            if(p.y-high>155)return kill('Суп прыгнул на два этажа. А я для кого там ступеньку оставил?',soup,'slam','cat-131');
             high=p.y;
           }
-          if(on(rug,95)&&!p.crouch)return kill('Скользко! Центр тяжести супа слишком высок.',rug);
+          if(on(rug,95)&&!p.crouch)return kill('Скользко! У меня по маслу лучше всего скользит пузо.',rug,'slam','death-17-03');
           if(g.clock-tray.activatedAt>=delivery)
-            return kill('Обед остыл. Заказ надо доставлять без остановок!',soup,'paper','cat-133');
+            return kill('Обед остыл. Ты на сухом полу тоже ползёшь? А я тут голодаю!',soup,'paper','cat-133');
           if(use(counter,67)){
             hide(soup); p.carry=false; unlock(); reveal(tip);
-            say('На пути к двери появились «Чаевые».');
+            say('Чаевые? Не помню, чтобы я их кому-то давал.');
           }
         }
-        if(on(tip,42))return kill('Чаевые вычли из зарплаты. Вместе с тобой.',tip,'paper',null,'Перепрыгни «Чаевые».');
+        if(on(tip,42))return kill('Чаевые вычли из зарплаты. Ты же сам за вычет каблуком расписался.',tip,'paper','death-17-04');
       };
     }],
 
-    ['Котлетный отдел','Миска ездит туда-сюда. Рыба должна упасть сверху.',()=>{
+    ['Котлетный отдел','Белый кончик хвоста у меня вместо дверного звонка.',()=>{
       start(234); door(111);
       const boss=add('cat',755,0,'ШЕФ'), fish=card(1394,1,'РЫБА'), dish=pad(1009,0,'МИСКА');
       shelf(1260,1531,1);
@@ -572,7 +612,9 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         });
       },true);
       hide(bone);
-      let hunger=0, fed=0, leap=0, takeoff=0;
+      moving('fly',bone,dish);
+      moving('paws',boss);
+      let hunger=0, fed=0, leap=0, takeoff=0, mealVoice;
       const flight=.43;
       const mark=art(0,0,(c,o,t,h)=>{
         const {oval,line,coral,gold}=h;
@@ -590,32 +632,36 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       hide(mark);
       return ()=>{
         if(tuckedAt===undefined){
-          if(low(504,689))return kill('Хвост не коврик. Коврик был в прошлой комнате!',boss,'slam','cat-137','Перепрыгни белый кончик хвоста.');
-          if(p.x>732){tuckedAt=g.time; boss.label='ГОЛОДЕН'; sound('spring');}
+          if(low(504,689))return kill('Хвост не коврик. Пусть уж на хвост мне падает только твоя тень.',boss,'slam','cat-137');
+          if(p.x>732){tuckedAt=g.time; boss.label='ГОЛОДЕН'; sound('spring');sound('reaction','cat-314',true);}
         }
         if(use(fish)){
-          boss.label='МОЁ!'; sound('voice','cat-315'); boss.active=true; say('Миску заполняют сверху. У тебя есть пара секунд!');
+          boss.label='МОЁ!'; sound('voice','cat-315'); boss.active=true; say('Миска сама подставится. Рыба у нас летучая?');
         }
         if(fish.active&&!dish.active){
           hunger+=dt;
           dish.x=1009-99*sin(hunger*3.87);
           if(hunger>1.13)boss.x+=525*dt;
-          if(near(boss,84))return kill('Слишком медленная рыба пошла. Вместе с тобой.',boss,'slam',null,'С рыбой прыгни к миске с левого края тумбы.');
+          if(near(boss,84))return kill('Слишком медленная рыба пошла. Свежая рыба с края прилавка сама в миску летит.',boss,'slam','death-18-01');
           if(on(dish,68)){
-            if(!p.landed)return kill('Пнул миску сбоку. Подача должна быть с воздуха!',dish);
+            if(!p.landed)return kill('Пнул миску сбоку. Я заказывал летучую рыбу. А эта пешком пришла.',dish,'slam','death-18-02');
             use(dish,68); p.carry=false; boss.label='АПЧХИ…'; boss.active=false;
-            say('Рыба с костями! Приоткрой рот, лови подарок.');
+            mealVoice=g.alternate('cat-312','cat-316');
+            if(mealVoice==='cat-312')sound('reaction',mealVoice,true);
+            say('Апчхи… У нас тут косточка на высоте твоего носа.');
           }
         }
         if(dish.active && !g.exit.active){
           fed+=dt;
           if(fed>=.21 && bone.hidden && !leap){
             reveal(bone); bone.x=boss.x; boss.label='ТЬФУ!'; sound('spring'); burst(boss.x,floor-95);
+            if(mealVoice==='cat-316')sound('reaction',mealVoice,true);
           }
           if(!bone.hidden){
             bone.x+=dt*910;
+            if(!p.crouch)skim(bone,91,floor-113);
             if(near(bone,91) && p.y>floor-113&&!p.crouch)
-              return kill('Кость вышла на уровне глаз. Коту бы твой рост!',bone,'paper',null,'Присядь, чтобы пропустить кость.');
+              return kill('Кость вышла на уровне глаз. Котята ещё ни разу не пострадали. Везёт мелким.',bone,'paper','death-18-03');
             if(bone.x>1662)hide(bone);
           }
           // Цель появляется, когда уже можно встать — дальность броска меняется с местом кормления.
@@ -629,15 +675,16 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
             boss.x=takeoff+(mark.x-takeoff)*u;
             boss.y=floor-235*sin(u*PI);
             if(leap>=flight&&leap-dt<flight)impact(mark.x,floor);
+            if(leap>=flight)skim(mark,83,floor-110);
             if(leap>=flight&&near(mark,83)&&p.y>floor-110)
-              return kill('Попал под раздачу. Шеф целился в твою тень!',boss);
+              return kill('Попал под раздачу. Целюсь в твою тень. В полёте уже не передумаю.',boss,'slam','death-18-04');
             if(leap>flight+.21){hide(mark); unlock(); boss.active=false; boss.label='МУР'; sound('voice','cat-318');}
           }
         }
       };
     }],
 
-    ['Встреча стоя','Составляем план по факту. Аплодируем трижды.',()=>{
+    ['Встреча стоя','У меня все планы сбываются. Пишу задним числом.',()=>{
       const chair=add('chair',789,0,'САДИСЬ'), plan=pad(328,1,'ПЛАН'), fact=pad(1244,1,'ФАКТ');
       door(1471);
       shelf(156,478,1); shelf(1078,1381,1);
@@ -683,25 +730,29 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         });
       },true);
       hide(palms);
+      // Обе ладони нарисованы одним объектом, но сходятся с двух сторон.
+      for(const side of [-1,1])moving('fly',{
+        get x(){return palms.x+side*gap;}, y:floor,
+        get hidden(){return palms.hidden||applause>=beats[beat];}
+      });
       return ()=>{
         if(g.exit.active)return;
         if(use(plan)){
-          if(!fact.active)return kill('План провалился. План пишут по факту!',plan,'paper');
-          chair.label='ДОКЛАД'; say('Доклад в центре. Кресло ждёт мягкую посадку!');
+          if(!fact.active)return kill('План провалился. Легко предсказывать то, что уже случилось.',plan,'paper','death-19-01');
+          chair.label='ДОКЛАД'; sound('success'); say('Кресло для докладчика. А сидеть в нём буду я.');
         }
-        if(use(fact))say('Факт есть! Подгони под него план слева.');
-        plan.lit=g.advice&&fact.active;
+        if(use(fact)){sound('success');say('Вот теперь я с прогнозом точно не промахнусь!');}
         if(on(chair,78)&&p.crouch){
           chair.y-=132;
-          return kill('Присел на встрече стоя. Кресло тебя высадило!',chair,'paper');
+          return kill('Присел на встрече стоя. Заседание у нас завтра. А как встреча зовётся?',chair,'paper','death-19-02');
         }
         if(talking<1){
-          if(talking>0 && (p.dir||!on(chair,78)))return kill('Не бегай от вопросов посреди доклада!',chair);
+          if(talking>0 && (p.dir||!on(chair,78)))return kill('Не бегай от вопросов посреди доклада! За бегущей строкой я ещё слежу. За докладчиком — нет.',chair,'slam','death-19-03');
           if(plan.active&&on(chair,78)&&!p.dir){
             if(!talking){sound('type'); reveal(speech);}
             talking=min(1,talking+dt/.65);
             if(talking===1){
-              gap=438; hide(chair); reveal(palms); sound('alert'); say('Кланяйся! Сейчас тебе похлопают.',2.8,'cat-151');
+              gap=438; hide(chair); reveal(palms); sound('alert'); say('Три хлопка. Средний у меня с особым размахом.',2.8,'cat-151');
             }
           }
         } else {
@@ -710,8 +761,9 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           gap=438*clamp(delta<0?-delta/swing:(delta-.1)/.16)**1.5;
           if(delta>=0&&delta-dt<0)impact(790,floor-(high?135:52));
           const offset=Math.abs(p.x-palms.x)-gap;
+          if(!high)g.graze(palms,max(-18-offset,offset-287,floor-108-p.y));
           if(offset> -18&&offset<287&&(high?!p.crouch:p.y>floor-108))
-            return kill(high?'Звон в ушах. Второй хлопок выше головы!':'Захлопали насмерть. Взлетай на овациях!',palms,'slam',high?null:'cat-153');
+            return kill(high?'Звон в ушах. Второй хлопок тише, если в этот миг кланяться.':'Захлопали насмерть. У хорошего докладчика от оваций ноги отрываются от пола.',palms,'slam',high?'death-19-04':'cat-153');
           if(delta>.26){
             beat++; high=beat===1;
             if(beat===beats.length){hide(palms); hide(speech); unlock();}
@@ -721,7 +773,7 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       };
     }],
 
-    ['Согласие','На мелкий шрифт советую взглянуть снизу.',()=>{
+    ['Согласие','Из середины зала «да» и «нет» выглядят иначе.',()=>{
       const a=pad(492,1,'ДА'), b=pad(1108,1,'НЕТ'), d=door(1470);
       shelf(336,658,1); shelf(942,1264,1);
       let changed=false, step=0;
@@ -759,20 +811,20 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
             sound('voice','cat-155');
           }
           if(on(changed?b:a,59))
-            return kill(changed?'На правой уже «да». Махнулись в середине!':'Это было «да». С ответом можно было повременить.',changed?b:a,'paper');
+            return kill(changed?'На правой уже «да». Пока ты шёл, ответы поменялись стульями.':'Это было «да». Ты даже до середины не дошёл, а уже согласен!',changed?b:a,'paper',changed?'death-20-01':'death-20-02');
           if(changed&&use(a,59)){
-            step=1; say('Подтверди отказ. Снова жми «Нет», конечно!');
+            step=1; sound('success'); say('Я всего-то добавил к вопросу две буквы. «Не».');
           }
         }else if(step===1){
           if(a.active&&!on(a,69))a.active=false;
-          if(!a.active&&on(a,59))return kill('«Нет» на «точно не останешься?» — остаёшься!',a,'paper');
+          if(!a.active&&on(a,59))return kill('«Нет» на «точно не останешься?» — остаёшься! Два отрицания у меня сходят за согласие.',a,'paper','death-20-03');
           if(use(b,59)){
-            step=2; hide(a); hide(b); hide(d); reveal(duplicate); sound('open');
-            say('Выход справа.',3.5,'exit');
+            step=2; hide(a); hide(b); hide(d); reveal(duplicate); sound('open','decoy');
+            say('Странно. Вроде ты отказался, а галочка стоит.',3.5,'exit');
           }
         } else if(!survey.active){
           if(g.clock-b.activatedAt>=accept)
-            return kill('Автоподпись сработала. Выбивай галочку сразу!',duplicate,'paper');
+            return kill('Автоподпись сработала. Пока бегут секунды, галочка еле держится.',duplicate,'paper','death-20-04');
           if(near(survey,65)&&p.y<floor-105){
             survey.active=true; impact(800,542);
             hide(duplicate); reveal(d); unlock();
@@ -780,13 +832,13 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           }
           if(on(duplicate,60)){
             duplicate.label='НА НОЧЬ';
-            return kill('Принял галочку по умолчанию. Подумай головой!',duplicate,'paper','cat-161');
+            return kill('Принял галочку по умолчанию. Чует моя макушка, эту галочку легко сбить.',duplicate,'paper','cat-161');
           }
         }
       };
     }],
 
-    ['Отрицательный рост','Начинаем с убытков. Куда уж ниже?',()=>{
+    ['Отрицательный рост','Чем ниже старт, тем красивее отчёт о росте.',()=>{
       const down=pad(752,1,'−5'), zero=pad(1211,2,'0'), up=pad(324,2,'+5');
       shelf(148,477,2); shelf(534,984,1); shelf(1022,1551,2);
       door(1444,2);
@@ -840,33 +892,31 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       const bonus=card(1211,2,'+100%'); hide(bonus);
       return ()=>{
         if(use(down)){
-          stage=1; say('Выходи в ноль!',2.8,'cat-163');
+          stage=1; sound('success'); say('Мне бы для начала хоть своё вернуть…',2.8,'cat-162');
         }
         if(use(zero)){
-          if(!down.active)return kill('Банкротство. Прежде нуля надо уйти в минус!',zero,'zap','cat-164');
+          if(!down.active)return kill('Банкротство. Как ты покрыл убытки, если их ещё не было?',zero,'zap','cat-164');
           stage=2; sound('alert');
-          say('Теперь за прибылью слева. Главное — держи голову выше!');
+          say('Рослый ты у нас. Тебе и потолок цен низковат.');
         }
-        zero.lit=g.advice&&stage===1;
-        up.lit=g.advice&&stage===2;
         if(stage===2&&zone(721,937)&&p.y>=floor-287&&(p.y<floor-15||!p.crouch))
-          return kill('Пробил потолок цен. Под ним щель для экономных.',graph,'zap');
+          return kill('Пробил потолок цен. Там у самого пола мышь проскочила. Я видел!',graph,'zap','death-21-01');
         if(use(up)){
-          if(!zero.active)return kill('Плюс из воздуха. Налоговая уже здесь.',up,'paper',null,'Начни с убытка, потом выйди в ноль.');
+          if(!zero.active)return kill('Плюс из воздуха. Между долгами и прибылью у нас дырка от бублика.',up,'paper','death-21-02');
           hide(zero); reveal(bonus); stage=3; unlock(); sound('alert');
-          say('Пол растёт в цене! Не забудь дивиденды справа.');
+          say('С верхней полки отлично видно, как отступают цены.');
         }
         if(stage===3){
           wave+=dt;
           if(wave>=2.2){wave-=2.2; sound('alert');}
           price=39+136*clamp(min((wave-surge)/.2,(1.62-wave)/.21));
-          if(p.y>floor-price+8)return kill('Инфляция съела зарплату. Пережди скачок цен наверху!',graph,'zap');
-          if(on(bonus,47))return kill('Доходность сто процентов. Мелким шрифтом — минус.',bonus,'paper');
+          if(p.y>floor-price+8)return kill('Инфляция съела зарплату. Цены то накроют тумбу, то отпустят. Как прилив.',graph,'zap','death-21-03');
+          if(on(bonus,47))return kill('Доходность сто процентов. Такие проценты я беру только с тебя.',bonus,'paper','death-21-04');
         }
       };
-    },'cat-162'],
+    }],
 
-    ['Созвон','Хорошая оценка повышает шанс повторного звонка.',()=>{
+    ['Созвон','От таких звонков я до потолка подскакиваю.',()=>{
       start(265); const d=door(111);
       const phone=add('phone',779,0,'ВХОДЯЩИЙ'), code=card(1340,2,'КОД'), clear=pad(408,1,'СБРОС');
       phone.active=true; shelf(275,544,1); shelf(972,1487,2);
@@ -921,46 +971,46 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           tag('КАМЕРА',0,72,gold);
         });
       });
-      hide(camera);
+      camera.reaction='photo'; hide(camera);
       return ()=>{
         if(use(clear)){
-          if(!code.active)return kill('Сбросил шефа до звонка. Он перезвонил лично.',clear,'slam',null,'До «Сброса» возьми «Код».');
-          phone.active=false; hide(phone); reveal(score); d.label='ОТЗЫВ'; p.carry=false;
-          say('Ещё секунда! Ставь пять звёзд и беги домой!');
+          if(!code.active)return kill('Сбросил шефа до звонка. У меня даже на отбой пароль стоит.',clear,'slam','death-22-01');
+          phone.active=false; hide(phone); reveal(score); d.label='ОТЗЫВ'; p.carry=false; sound('success');
+          say('Обожаю пятёрки. Таким клиентам я перезваниваю!');
         }
         if(!score.hidden){
           poll+=dt;
           const before=stars;
           stars=5-Math.round(4*clamp((p.x-418)/508));
           if(before!==stars)sound('click');
-          if(p.x<193)return kill('Забыл отзыв. Опять соединили с оператором!',score,'alert',null,'Выбери оценку и нажми ↓.');
+          if(p.x<193)return kill('Забыл отзыв. У нас оценку скрепляют низким поклоном.',score,'alert','death-22-02');
           if(p.crouch&&poll>.08){
-            if(stars>1)return kill('Назначен ещё один созвон. Слишком много звёзд!',score,'alert','cat-175');
+            if(stars>1)return kill('Назначен ещё один созвон. В этом офисе одна звезда. И та с усами.',score,'alert','cat-175');
             burst(790,411,32); hide(score); d.label='ВЫХОД'; unlock();
             sound('voice','cat-176');
           }
         }
         if(on(phone,78)&&phone.active){
-          if(code.active)return kill('Второй созвон подряд! С полки можно перелететь.',phone,'alert');
-          if(!p.landed)return kill('Поднял трубку и лёг сам. Дави этот звонок сверху!',phone,'alert');
+          if(code.active)return kill('Второй созвон подряд! С верхней полки ты мог долететь и без пересадки.',phone,'alert','death-22-03');
+          if(!p.landed)return kill('Поднял трубку и лёг сам. На этот звонок отвечают с размаху. Обеими пятками.',phone,'alert','death-22-04');
           sound('spring'); p.vy=-1220; p.ground=false; burst(phone.x,phone.y-60);
           phone.label='В ЭФИРЕ'; reveal(camera); launch=.01;
-          say('Улыбнись камере.',2.8,'cat-179');
+          say('Кто не успел вылететь из кадра, тот в эфире!',2.8,'cat-179');
         }
         if(launch){
           launch+=dt;
           if(launch>.40&&near(camera,107)&&p.y<floor-236){
-            return kill('Камера поймала в пижаме. Улетай из кадра!',camera,'paper');
+            return kill('Камера поймала в пижаме. Мой объектив дальше трубки почти ничего не видит.',camera,'paper','death-22-05');
           }
           if(p.ground){launch=0; hide(camera);}
         }
         if(use(code)){
-          phone.label='ПОВТОРНЫЙ'; say('Сбрось звонок слева. Снова наступи на телефон!');
+          phone.label='ПОВТОРНЫЙ'; say('Код от отбоя у тебя. А я уже перезваниваю.');
         }
       };
     }],
 
-    ['Сонный надзор','Смотри мне в глаза. Табло у нас для красоты.',()=>{
+    ['Сонный надзор','На табло я могу и приврать. А вот глаза меня выдают.',()=>{
       start(262); door(111);
       const badge=card(1350,1,'ПРОПУСК');
       shelf(1178,1510,1); shelf(649,941,2);
@@ -983,14 +1033,14 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       const boss=art(796,2,(c,o,t,h)=>{
         const {local,shape,line,tag,oval,box,gold,mint,white,coral}=h;
         const y=-77+4*sin(5*t);
-        h.contact(0,-4,85);
+        h.contact(4,-4,112);
         if(!g.exit.active&&badge.active){
           const col=phase>.91?gold:open?coral:mint;
           shape('M-42 -68L-427 268H788L66 -68Z',open?'#ff3e524a':'#64ffb941',3,col);
           bar(h,0,-184,334,1-phase,col,open?'МОЖНО БЕЖАТЬ':'ЗАМРИ!');
           box(-427,249,1214,20,5,col,4);
           line('#fffbea9c',3,-420,254,777,254);
-        } else tag('ХР-Р-Р…',0,-181,gold);
+        } else if(!open)tag('ХР-Р-Р…',0,-181,gold);
         if(!open)for(let i=0;i<3;i++){
           const f=(t*.55+i/3)%1;
           local(-84-f*81,y-10-f*53,.22*sin(t*4+i),()=>{
@@ -998,13 +1048,15 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
             h.txt('Z',0,0,20+15*f,white,56,'center',5);
           });
         }
+        const lift=open?clamp(phase*4):1-clamp(phase*8);
+        h.bossBody(y,badge.active?lift:+open,true);
         local(0,y,0,()=>{
           h.cat(open);
           if(!open)for(const k of [-1,1]){
             oval(k*16,-1,12,11,'#ffae43');
             shape(k===1?'M7 -1Q13 7 24 -1':'M-7 -1Q-13 7 -24 -1',null,4);
           }
-        },1.64);
+        },1.48);
         if(open)for(const k of [-1,1]){
           const x=k*25, tx=p.x-o.x, ty=p.y-o.y-(p.crouch?33:81);
           line('#ed1c506b',10,x,y,tx,ty);
@@ -1019,31 +1071,28 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         if(!badge.active){
           if(on(toy,61)){
             open=true; boss.y=floor; boss.x=toy.x;
-            return kill('Наступил на пищалку. Даже кот подпрыгнул!',toy,'alert',null,'По пути за пропуском перепрыгни мышь.');
+            return kill('Наступил на пищалку. Мышь смелая. Когда я над ней пролетаю, даже не пискнет.',toy,'alert','death-23-01');
           }
-          if(use(badge)){
-            say('Следи за глазами шефа.');
-            sound('alert');
-          }
+          if(use(badge))say('Глаза-то я закрою. А уши куда девать?');
         }
         if(badge.active){
           watch+=dt;
           const part=watch%(awake+sleep);
           const state=part<awake;
-          if(state!==open){sound(state?'alert':'press'); open=state;}
+          if(state!==open){sound(state?'alert':'success'); open=state;}
           phase=open?part/awake:(part-awake)/sleep;
           if(p.x<367){
             open=false; unlock(); sound('voice','cat-185');
           } else if(watch>.12){
-            if(p.jumped||p.drop)return kill('Глаза закрыл, уши остались. Прыжок слышно!',boss,'alert','cat-186');
-            if(open&&(p.dir||!p.ground))return kill('На табло «беги», а кот смотрит в упор!',boss,'zap');
-            if(on(toy,65)&&!p.crouch)return kill('Мышь проснулась! Теперь ей нужен тихий шаг.',toy,'alert');
+            if(p.jumped||p.drop)return kill('Глаза закрыл, уши остались. Шаги я просплю. Грохот при посадке — вряд ли.',boss,'alert','cat-186');
+            if(open&&(p.dir||!p.ground))return kill('На табло «беги», а кот смотрит в упор! Сквозь закрытые веки я ещё никого не поймал.',boss,'zap','death-23-02');
+            if(on(toy,65)&&!p.crouch)return kill('Мышь проснулась! Вот почему я к мышам крадусь брюхом по полу.',toy,'alert','death-23-03');
           }
         }
       };
-    },'cat-182'],
+    }],
 
-    ['Кадровый ад','Заявление справа. Печати бьют даже после отмены.',()=>{
+    ['Кадровый ад','А на чём ты собрался ставить подпись?',()=>{
       start(259);
       const d=door(115), request=card(1429,0,'ОТПУСК');
       const veto=pad(1084,1,'ОТМЕНА'), final=pad(468,1,'ПОДПИСЬ');
@@ -1058,12 +1107,30 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         const fallen=stage===7;
         // Если герой уже в дверях, сценарий остановлен, но кот ещё летит.
         const flight=fallen?time+g.pass:0;
+        const y=-113+sin(t*3)*5;
+        // При ударе печати подставку заменяет дверь. Кот и корона летят отдельно.
+        if(!fallen)local(0,80,0,()=>{
+          h.contact(0,0,132,9);
+          c.scale(1,1.25);
+          box(-94,-72,188,68,10,h.gradient(-72,68,'#421735','#a13948'),5);
+          box(-85,-58,170,44,6,'#65203d',3,gold);
+          box(-101,-12,202,13,5,h.gradient(-12,13,'#fff291','#d56a16',gold),4);
+          for(const d of [-1,1]){
+            line(gold,3,d*34,-35,d*65,-35);
+            oval(d*12,-42,4,5,gold);
+            oval(d*4,-47,3,5,gold);
+          }
+          shape('M-11 -28Q-11 -33 -4 -38Q0 -42 4 -38Q12 -33 11 -28Q10 -23 0 -26Q-11 -23 -11 -28Z',gold);
+          shape('M-93 -85Q-113 -85 -108 -68Q-105 -57 -74 -59H74Q106 -57 108 -71Q110 -86 94 -85Q0 -80 -93 -85Z',h.gradient(-85,26,'#ff7781','#99113d',coral),5);
+          shape('M-105 -72Q-9 -68 104 -72',null,3,gold);
+          h.contact(0,-81,91,9);
+        });
+        c.translate(0,-20);
         if(fallen&&g.pass)c.translate(288*g.pass,-610*g.pass);
-        if(!fallen){
-          h.light(0,-87,178,170,stage?coral:gold,.34+.14*sin(t*5));
-          h.contact(0,-2,81,12);
-        }
-        local(0,-82+sin(t*3)*6,flight*11,()=>{
+        if(!fallen)h.light(0,-102,178,174,stage?coral:gold,.34+.14*sin(t*5));
+        local(0,y,flight*11,()=>{
+          local(0,-y,0,()=>h.bossBody(y,stage>0,false,flight));
+          c.scale(1.5,1.5);
           h.cat(stage>0);
           local(0,-114*flight,fallen?-flight*5:.037*sin(t*4),()=>{
             shape('M-34 -40L-41 -63L-17 -49L0 -66L18 -49L40 -63L33 -40Z',h.gradient(-66,26,'#fff7b2','#ed8b2f',gold),4);
@@ -1072,11 +1139,11 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
             shape('M0 -59L7 -52L0 -44L-7 -52Z',coral,2);
             h.shine(1,-55,4+2*sin(t*7));
           });
-        },1.66);
+        });
         if(!fallen){
-          box(-111,-242,222,40,12,h.gradient(-242,40,'#514269',ink),4);
+          box(-96,-278,192,40,12,h.gradient(-278,40,'#514269',ink),4);
           const damage=stage>=5?2:stage>=3?1:0;
-          for(let i=0;i<3;i++)local(-64+i*64,-221,0,()=>{
+          for(let i=0;i<3;i++)local(-57+i*57,-257,0,()=>{
             const full=i>=damage;
             if(full)h.light(0,0,43,33,coral,.44);
             shape('M0 12L-14 -1C-23 -14 -6 -20 0 -12C6 -20 23 -14 14 -1Z',
@@ -1179,6 +1246,8 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
         });
       },true);
       hide(sheet);
+      moving('paper',sheet);
+      moving('heavy',chop,seal,aim,copy,giant);
       function next(n){stage=n;time=0;}
       function descend(o,y,k){
         reveal(o);o.y=273+(y-273)*clamp(k)**3;
@@ -1186,16 +1255,14 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
       return ()=>{
         time+=dt;
         if(stage===0){
-          if(on(final)||on(veto))return kill('Подпись на пустом бланке. Поздравляю с кредитом!',boss,'paper','cat-190','Сначала возьми «Отпуск» справа.');
+          if(on(final)||on(veto))return kill('Подпись на пустом бланке. Отпуск на словах к делу не подошьёшь.',boss,'paper','cat-190');
           if(use(request)){
             next(1); request.when=g.time; g.dim=true; reveal(fence); sound('alert');
-            say('Стой прямо под первой печатью. Для фото!');
+            say('Штамп уже летит. Кто бы отменил отпуск?');
           }
           return;
         }
-        veto.lit=g.advice&&stage===1;
-        final.lit=g.advice&&stage===5;
-        if(!fence.hidden&&near(fence,64))return kill('Кадры не пропускают! Сперва разберись с «Отменой».',fence,'zap');
+        if(!fence.hidden&&near(fence,64))return kill('Кадры не пропускают! Даже отказ у нас можно отменить.',fence,'zap','death-24-01');
         if(!first){
           // Первую печать нельзя остановить, даже если успеть нажать кнопку.
           descend(chop,floor,(g.time-request.when-.06)/.4);
@@ -1204,17 +1271,18 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           }
         }
         if(!chop.hidden&&chop.y>=p.y-95&&p.x>1306)
-          return kill('Отпуск впечатан в пол. Отпусти его и уходи влево.',chop);
+          return kill('Отпуск впечатан в пол. Штамп помнит, где лежал бланк. А где ты — нет.',chop,'slam','death-24-02');
         if(stage===1){
           if(use(veto,68)){
-            next(2); sound('alert'); say('Вторая печать! С тумбы не сходи, она крепкая.');
+            next(2); sound('alert'); say('Стол крепкий. Кому он сейчас служит крышей?');
           }
         }else if(stage===2){
           descend(seal,height(1),(time-.1)/.42);
-          if(near(seal,213)&&p.y-103<seal.y)return kill('Печать на столе. А под столом пусто!',seal);
+          skim(seal,213,-Infinity,seal.y,seal.x,103);
+          if(near(seal,213)&&p.y-103<seal.y)return kill('Печать на столе. Я от неё прячусь там, где ты стучишь коленями.',seal,'slam','death-24-03');
           if(seal.y===height(1)){
             impact(seal.x,seal.y,30); next(3); hide(chop); p.carry=false;
-            say('Первая рассылка пойдёт по низу. Пригнись!',2.8,'cat-196');
+            say('Первое письмо я адресовал твоим пяткам.',2.8,'cat-196');
           }
         }else if(stage===3){
           if(time>.14&&!seal.hidden){
@@ -1224,15 +1292,16 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           if(!sheet.hidden){
             if(!sheet.high){
               sheet.x=785+max(0,time-.44)*800;
-              if(near(sheet,64)&&p.y>floor-49)return kill('У первой рассылки низкий приоритет. По ногам!',sheet,'paper');
+              skim(sheet,64,floor-49);
+              if(near(sheet,64)&&p.y>floor-49)return kill('У первой рассылки низкий приоритет. Пятки опять на месте. Расписались в получении!',sheet,'paper','death-24-04');
               if(sheet.x>1690){
                 sheet.high=true; sheet.y=floor-101; sheet.x=1505;
-                sound('alert'); say('Ещё один прыжок!',2.8,'cat-198');
+                sound('alert'); say('А вот и ответ. Аккурат на уровне усов.',2.8,'cat-198');
               }
             }else{
               sheet.x=1505-max(0,time-1.73)*940;
               if(near(sheet,90)&&p.y>floor-123&&!p.crouch)
-                return kill('Вторая рассылка пришла прямо в лоб!',sheet,'paper');
+                return kill('Вторая рассылка пришла прямо в лоб! Низкий поклон отправителю был бы кстати.',sheet,'paper','death-24-05');
               if(sheet.x<752){
                 hide(sheet); next(4); target.x=p.x; reveal(target); sound('alert');
               }
@@ -1243,26 +1312,27 @@ window.part2=function({g,p,dt,add,shelf,door,start,zone,low,on,near,use,unlock,k
           else if(time-dt<lock)sound('stamp');
           aim.x=target.x;
           descend(aim,floor,(time-lock)/slam);
+          skim(aim,125,-Infinity,aim.y,aim.x,104);
           if(near(aim,125)&&aim.y>p.y-104)
-            return kill('Личная печать. Красная рамка уже не следит за тобой!',aim);
+            return kill('Личная печать. Жёлтая рамка ходит за тобой. У красной лап нет.',aim,'slam','death-24-06');
           if(time>=lock+slam&&time-dt<lock+slam)impact(aim.x,floor);
           if(time>=lock+slam+.14){
             hide(aim); hide(target); hide(fence);
-            next(5);
-            say('За последней подписью налево. Под столом безопасно!');
+            next(5); sound('success');
+            say('Остался один росчерк. А печатей у меня ещё пара.');
           }
         }else if(stage===5){
           if(use(final,66)){
-            sound('open'); next(6); hide(d); reveal(decoy);
-            say('Твоя дверь слева. Беги к ней! Копия уже в пути.');
+            sound('open','decoy'); next(6); hide(d); reveal(decoy);
+            say('Мой трон ровно посередине. Думаешь, случайно?');
           }
         }else if(stage===6){
           descend(giant,floor,(time-.5)/.68);
           descend(copy,floor,(time-.12)/.6);
           if(p.x<256 && (copy.y>p.y-107||on(decoy,69)))
-            return kill('У двери ждал второй экземпляр. Уходи от обеих печатей!',copy);
+            return kill('У двери ждал второй экземпляр. И стол, и дверь под печатью. А трон чистенький.',copy,'slam','death-24-07');
           if(p.x<737&&p.x>=256 && giant.y>p.y-104)
-            return kill('На этот раз пробило стол насквозь. Беги в другую сторону!',giant);
+            return kill('На этот раз пробило стол насквозь. А вот под моим креслом ни единой кляксы.',giant,'slam','death-24-08');
           if(giant.y===floor){
             next(7); impact(490,floor,32); hide(left); hide(final); hide(decoy);
             d.x=803; reveal(d); unlock(); g.dim=false;

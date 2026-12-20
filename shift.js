@@ -2,14 +2,13 @@
 window.createShift = function (playSound, clip) {
   'use strict';
   // В повторе оставляем эффекты, но не запускаем и не прерываем голос.
-  const sound=clip ? (name,...args)=>{if(name!=='voice')playSound(name,...args);} : playSound;
+  const sound=clip ? (name,...args)=>{if(name!=='voice'&&name!=='reaction')playSound(name,...args);} : playSound;
   const dt = 1 / 120, floor = 756, height = h => floor - h * 134;
-  const deathTime=.46, passTime=.48, extraTicks=Math.round(1.05/dt);
-  let heldTicks=0;
+  const deathTime=.46, passTime=.48;
+  let heldTicks=0, extraTicks=0, closeUps=true, reactionVoice;
   const g = {dt, height, deaths:0, total:0, clock:0, playing:false, tries:0, streak:0, best:0, particles:[]};
   const p = g.p = {};
   let script, exit, jumpBuffer, grace, lastStep, previousOpen;
-  let reasonVoice, hintVoice;
   // Записываем только игровые команды текущей попытки. В досье остаётся
   // по одному последнему примеру на каждую причину гибели.
   let actions, origin;
@@ -38,10 +37,11 @@ window.createShift = function (playSound, clip) {
     g.messageTime=g.message ? duration : 0;
     g.roast=afterDeath;
   }
-  function say(line, duration=2.8, voice) {
+  function say(line, duration=2.8, remark) {
     if(g.dead) return;
-    if(voice) sound('voice',voice);
-    showHint(line,duration);
+    // В первых попытках кот подшучивает вслух. Загадки всегда без озвучки.
+    if(g.advice) showHint(line,duration);
+    else if(remark) sound('voice',remark);
   }
   function burst(x,y,n=12,color='gold') {
     // Узор зависит от места и момента события, в повторе он тот же.
@@ -52,16 +52,37 @@ window.createShift = function (playSound, clip) {
         life,duration:life,size:9+4*Math.cos(i*53),color,i});
     }
   }
+  // Отмечаем зазор относительно настоящей границы ловушки. Ждём, пока
+  // опасность миновала: на подходе к ней и при гибели подсветки нет.
+  let brush, dodged;
+  function graze(o,gap,x=o.x){
+    if(gap<0||gap>16||o.hidden||dodged.has(o)||g.nearMiss&&g.clock-g.nearMiss.t<2.2)return;
+    if(!brush||brush.o!==o)brush={o,side:x<p.x?-1:1};
+    brush.t=g.clock;
+  }
+  function clearDanger(){
+    if(!brush||g.clock-brush.t<.1)return;
+    dodged.add(brush.o);
+    g.nearMiss={t:g.clock,x:p.x,y:p.y,side:brush.side};
+    brush=null;
+  }
+  // Кадры разлёта вычисляются художником от одного момента удара.
+  // Обломки не являются объектами комнаты и не влияют на столкновения.
+  function debris(x,y,material){
+    if(g.debrisEvents.length>=4)g.debrisEvents.shift();
+    g.debrisEvents.push({x,y,material,t:g.clock});
+  }
   function record(reason,room=0,kind) {
     g.deaths++;
     g.streak=0;
     g.awards?.death(room,kind);
-    const old=g.history.find(e=>e.room===room && e.reason===reason);
+    // В старых досье reason включал и текст совета. Заголовок у ловушки тот же.
+    const old=g.history.find(e=>e.room===room && e.caption===reason);
     if(old) {
       old.hits++;
       g.history.splice(g.history.indexOf(old),1);
     }
-    const entry=old||{room,reason,caption:room>0?caption(reason):reason,hits:1};
+    const entry=old||{room,reason,caption:reason,hits:1};
     if(room>0 && !clip) {
       entry.clip={...origin,index:room-1,number:g.deaths,keys:Uint8Array.from(actions)};
     }
@@ -69,17 +90,29 @@ window.createShift = function (playSound, clip) {
     sound('death',g.deaths);
     g.saveProgress?.();
   }
-  function kill(reason, culprit, effect='slam', voice, hint) {
+  function kill(line, culprit, effect='slam', voice) {
     if(g.dead || g.pass) return;
     if(culprit) culprit.active=true;
     sound(effect);
+    const reason=caption(line);
+    g.repeat=g.tries>0&&g.reason===reason;
     g.dead=dt; g.reason=reason;
-    g.reasonHint=hint ?? reason.slice(caption(reason).length).trim();
-    reasonVoice=voice;
+    g.reasonHint=line.slice(reason.length).trim();
     g.tries++; record(reason,g.index+1);
-    if(voice) sound('voice',voice);
+    g.reaction=culprit?.reaction || (culprit?.type==='gate'?'gate':effect);
+    // Новая ловушка получает свой кадр. При повторе не задерживаем каждую попытку.
+    const show=clip ? clip.closeUp : closeUps && (g.history[0].hits===1 || g.tries===1 || g.tries%4===0);
+    if(!clip)g.history[0].clip.closeUp=show;
+    if(show)extraTicks=Math.round(.40/dt);
+    if(!clip)reactionVoice=sound('reaction',deathLine(voice,show),g.repeat&&!show&&!milestones.has(g.deaths));
     showHint(g.reasonHint,4,true);
     g.effect=effect;
+    if(effect==='zap')debris(p.x,p.y-57,'electric');
+    else if(effect==='paper')debris(p.x,p.y-68,'paper');
+    else if(effect==='slam'){
+      const machine=culprit&&['gate','lift','window','bot','copier','mug','cooler'].includes(culprit.type);
+      debris(p.x,p.y-47,machine?'metal':'paper');
+    }
     burst(p.x,p.y-60,26,'red');
   }
   function use(o,r) {
@@ -105,14 +138,16 @@ window.createShift = function (playSound, clip) {
   g.hunt=window.makeEggHunt?.(g,id=>g.awards?.found(id));
   function load(index,again=false,restore=false,silent=false) {
     actions=[];
-    heldTicks=0;
-    const [title,line,setup,hint]=rooms[index];
-    hintVoice=hint;
-    if(!again){g.tries=0;g.advice=false;reasonVoice=g.reasonHint=undefined;}
-    g.canAsk=g.tries>=4;
-    origin={clock:g.clock,restore,reason:again?g.reason:'',reasonHint:g.reasonHint,again,tries:g.tries,advice:g.advice};
-    Object.assign(g,{index,title,line,theme:Math.floor(index/6),items:[],platforms:[],
-      dead:0,pass:0,time:0,particles:[],message:'',messageTime:0,roast:false,won:false,
+    brush=null;dodged=new WeakSet();
+    heldTicks=extraTicks=0;
+    reactionVoice=null;
+    const [title,line,setup]=rooms[index];
+    if(!again){g.tries=0;g.reasonHint=undefined;}
+    // Сначала показываем реакцию на гибель, а подсказку включаем при возрождении.
+    g.advice=g.tries>=20;
+    origin={clock:g.clock,restore,reason:again?g.reason:'',reasonHint:g.reasonHint,again,tries:g.tries,streak:g.streak};
+    Object.assign(g,{index,title,line,theme:Math.floor(index/6),items:[],platforms:[],movers:[],
+      dead:0,pass:0,time:0,particles:[],debrisEvents:[],nearMiss:null,arrivalAt:null,repeat:false,message:'',messageTime:0,roast:false,won:false,reaction:'',
       reverse:false,wind:0,dim:false,flash:0,backup:false,restore});
     Object.assign(p,{x:115,y:floor,vy:0,face:1,ground:true,crouch:false,run:0,carry:false,
       landed:false,jumped:false,drop:false,dir:0,takeoff:null,touchdown:null,footstep:null});
@@ -125,6 +160,11 @@ window.createShift = function (playSound, clip) {
       if(!silent)sound('respawn');
       if(g.reason && !restore) showHint(g.reasonHint,4.2,true);
     } else g.reason='';
+  }
+  function surface(){
+    if(g.items.some(o=>o.type==='mat' && !o.hidden && o.y===p.y && near(o,o.w/2)))return 'carpet';
+    if(p.y<floor)return g.theme>=4?'metal':'wood';
+    return ['tile','carpet','tile','carpet','metal','roof'][g.theme];
   }
   function motion(input) {
     p.landed=p.jumped=p.drop=false;
@@ -161,29 +201,52 @@ window.createShift = function (playSound, clip) {
       }
       to=base; p.vy=0; p.ground=true; p.crouch=!!input.down;
       if(dir && g.clock-lastStep>(p.crouch?.31:.18)) {
-        sound('step'); lastStep=g.clock;
+        sound('step',surface()); lastStep=g.clock;
         if(!p.crouch) p.footstep={t:g.clock,x:p.x,y:base,dir};
       }
     } else p.ground=false;
     p.y=to;
   }
-  // Короткие реакции из уже записанных реплик для кадров без своей фразы.
-  const caught=['cat-318','cat-162','cat-280','cat-161'];
-  const escaped=['cat-321','cat-125','cat-239','cat-185'];
-  function reactionProgress(){
-    if(g.won||(!g.dead&&!g.pass))return 0;
-    // Шеф злорадствует при первой и каждой четвёртой гибели в комнате.
-    if(g.dead&&g.tries!==1&&g.tries%4!==0)return 0;
-    return ((g.dead||g.pass)+heldTicks*dt)/((g.dead?deathTime:passTime)+extraTicks*dt);
+  // Дубли чередуем в пределах сессии, отдельно от счётчиков попыток и сохранения.
+  const takes=new Map(), milestones=new Set([10,50,100]);
+  function nextTake(key,count){
+    const n=takes.get(key)||0;
+    takes.set(key,(n+1)%count);
+    return n;
   }
-  function step(input,closeUps=true) {
-    // На пике действия движется только кот. В досье уже есть стоп-кадр.
-    if(closeUps&&!clip&&(g.dead||g.pass)>=.21&&heldTicks<extraTicks&&reactionProgress()){
-      if(!heldTicks && (g.pass || !reasonVoice)){
-        const lines=g.pass?escaped:caught;
-        sound('reaction',lines[(g.index+Math.floor(g.tries/4))%lines.length]);
-      }
-      heldTicks++;
+  function alternate(first,second){return nextTake(first,2)?second:first;}
+  function closeLine(kind,count){
+    const id='close-'+kind, n=nextTake(id,count);
+    return n?id+'-'+(n+1):id;
+  }
+  // Первая встреча с каждым видом ловушки получает свою шутку. Во втором
+  // кадре из трёх кот выкрикивает подпись. Смех — только на повторной ошибке.
+  function deathLine(voice,show){
+    if(milestones.has(g.deaths))return 'special-death-'+g.deaths;
+    if(show&&g.repeat)return closeLine('glee',7);
+    if(show&&nextTake(g.reaction,3)===1)return 'close-'+g.reaction;
+    return voice;
+  }
+  function winLine(){
+    // Условия паники и гнева совпадают с рисунком кота в paint.js.
+    const rage=g.streak>=3||g.index>=30&&g.streak>0;
+    const kind=rage?'rage':g.tries?'escape':'panic';
+    if(closeUps&&g.index<g.count-1&&nextTake(kind,3)===1)return closeLine(kind,4);
+    return 'win-'+String(g.index+1).padStart(2,'0');
+  }
+  function reactionProgress(){
+    if(g.won||!extraTicks)return 0;
+    return Math.min(1,((g.dead||g.pass)+heldTicks*dt)/((g.dead?deathTime:passTime)+extraTicks*dt));
+  }
+  function step(input,enabled=true) {
+    // Поза героя и кот движутся по общей шкале. Стоп-кадр не идёт в зачёт.
+    closeUps=enabled;
+    if(!enabled)heldTicks=extraTicks=0;
+    if(!clip&&(g.dead||g.pass)>=.21&&heldTicks<extraTicks){
+      // Растягиваем только середину кадра. Последний шаг отпускает его после конца MP3.
+      const speech=reactionVoice?.progress?.(dt);
+      const target=speech==null?extraTicks:(extraTicks-1)*speech;
+      heldTicks=Math.min(heldTicks+1,Math.max(heldTicks,target));
       return;
     }
     g.clock+=dt;
@@ -209,28 +272,15 @@ window.createShift = function (playSound, clip) {
       return;
     }
     g.time+=dt;
-    if(!clip)actions.push((input.left?1:0)|(input.right?2:0)|(input.down?4:0)|(input.jump?8:0)|(input.ask?16:0));
-    if(input.ask && g.canAsk){
-      g.advice=!g.advice;
-      if(g.advice)g.awards?.unlock('chat');
-      sound('click');
-      showHint(g.reason && g.reasonHint,4.2,true);
-      if(!g.advice) sound('voice');
-      else if(g.reason && reasonVoice) sound('voice',reasonVoice);
-      g.saveProgress?.();
-    }
+    if(!clip)actions.push((input.left?1:0)|(input.right?2:0)|(input.down?4:0)|(input.jump?8:0));
     if(g.messageTime>0 && (g.messageTime<3.6 || p.dir || input.down || input.jump || !g.roast))
       g.messageTime-=dt;
     motion(input);
     g.awards?.step();
     script();
     if(g.dead) return;
+    clearDanger();
     g.hunt?.step();
-    // Базовая подсказка видна только после исчезновения комментария.
-    if(g.advice && hintVoice && g.messageTime<=0){
-      sound('voice',hintVoice);
-      hintVoice=null;
-    }
     if(exit.active && !previousOpen) {
       exit.openedAt=g.clock;
       sound('open'); burst(exit.x,exit.y-130);
@@ -242,6 +292,8 @@ window.createShift = function (playSound, clip) {
         g.best=Math.max(g.best,g.streak);
       }
       g.pass=dt; sound('pass'); burst(p.x,p.y-100,30);
+      if(closeUps)extraTicks=Math.round(.48/dt);
+      if(!clip)reactionVoice=sound('reaction',winLine(),g.index<g.count-1);
       g.awards?.pass();
       g.saveProgress?.();
     }
@@ -268,16 +320,16 @@ window.createShift = function (playSound, clip) {
     load(0);
   }
   function resumeShift(state){
-    const {index,exam,continuous,won,tries,advice,reason,reasonHint}=state;
+    const {index,exam,continuous,won,tries,reason,reasonHint}=state;
     g.awards.begin(index,continuous,exam);
-    Object.assign(g,{tries,advice,reason,reasonHint});
+    Object.assign(g,{tries,reason:caption(reason),reasonHint});
     load(index,tries>0,false,true);
     g.won=won;
   }
-  Object.assign(g,{step,retry,reset,record,selectRoom,resumeShift,reactionProgress});
+  Object.assign(g,{step,retry,reset,record,selectRoom,resumeShift,reactionProgress,graze,debris,alternate});
   if(clip){
     g.history=[];g.deaths=clip.number-1;g.clock=clip.clock;g.reason=clip.reason;
-    g.tries=clip.tries||0;g.advice=!!clip.advice;g.reasonHint=clip.reasonHint;
+    g.tries=clip.tries||0;g.streak=clip.streak||0;g.reasonHint=clip.reasonHint;
     load(clip.index,clip.again,clip.restore);
     g.playing=true;
   }else reset();
@@ -294,7 +346,7 @@ window.makeReplay=function(clip){
   function advance(){
     const mask=keys[tick++]||0;
     reel.mask=mask;
-    reel.state.step({left:mask&1,right:mask&2,down:mask&4,jump:mask&8,ask:mask&16});
+    reel.state.step({left:mask&1,right:mask&2,down:mask&4,jump:mask&8});
     if(mask&8)reel.jumpUntil=tick+24;
   }
   function rewind(){

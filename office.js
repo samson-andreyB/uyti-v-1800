@@ -289,15 +289,14 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     }
   }
 
-  function windows() {
-    skyline();
+  function windowFrames(base=688) {
     for (const x of [115, 923, 1550]) {
       at(x, 0, () => {
         path('M30 142H152L-114 645H-236Z M175 142H203L-63 645H-91Z M229 142H245L-21 645H-37Z', '#fffef83c');
         path('M385 142H512L246 645H119Z M524 142H546L280 645H258Z', '#ffffff28');
       });
     }
-    r(0, 579, 1600, 60, '#93d3dc40');
+    r(0, base-109, 1600, 60, '#93d3dc40');
     const trim=theme<2?'#456689':ink;
     const frames=theme===0&&[1,2,4].includes(variant)?[0,433,1167,1600]:[0,324,639,961,1276,1600];
     for (const x of frames) {
@@ -306,16 +305,16 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(x+(x<sunX?8:-11),140,4,504,'#fff1c6');
       r(x+17,143,6,510,'#39356640');
       r(x-12,166,24,107,shade('#35336f91','#572f6600',166,107));
-      for(const y of [187,609])oval(x-2,y,3,3,trim);
+      for(const y of [187,base-79])oval(x-2,y,3,3,trim);
     }
     r(0, 78, 1600, 93, '#a8d5d5', 0, ink);
     r(0, 156, 1600, 7, '#def3e9');
     r(0, 173, 1600, 15, '#588b9c3d');
-    r(0, 635, 1600, 60, '#96bfc6', 0, ink);
-    r(0, 629, 1600, 18, '#d7e8dd', 0, ink);
-    r(0, 631, 1600, 5, '#fff4cb');
-    r(0, 648, 1600, 10, '#7aa4b6');
-    r(0, 677, 1600, 12, ink);
+    r(0, base-53, 1600, 60, '#96bfc6', 0, ink);
+    r(0, base-59, 1600, 18, '#d7e8dd', 0, ink);
+    r(0, base-57, 1600, 5, '#fff4cb');
+    r(0, base-40, 1600, 10, '#7aa4b6');
+    r(0, base-11, 1600, 12, ink);
     for (const x of [0, 1505]) {
       r(x, 65, 95, 626, '#9ccacf', 0, ink);
       r(x + 4, 74, 72, 612, '#c2e5dd');
@@ -341,7 +340,7 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(x-3,105,101,80,'#688fa3',6,'#475678');
       r(x-3,165,101,8,'#b3d5d9');
       for(let j=0;j<5;j++)r(x+18,119+j*8,57,4,'#486083',2);
-      for(let j=0;j<3;j++)r(x-3,590+j*10,103,7,'#6a8da4');
+      for(let j=0;j<3;j++)r(x-3,base-98+j*10,103,7,'#6a8da4');
       r(x,188,95,120,shade('#46517d99','#35518e00',188,118));
     }
     for(let i=0;i<4;i++){
@@ -456,13 +455,21 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     });
   }
 
+  // Фирменный знак с проходной повторяется на фото, технике и документах.
+  function catMark(fill, line) {
+    path('M-42 -34L-18 -24Q0 -30 18 -24L42 -34L38 4Q36 28 0 34Q-36 28 -38 4Z',fill);
+    path('M-30 -9L-6 -4Q-22 8 -30 -9M30 -9L6 -4Q22 8 30 -9M-6 7H6L0 13Z',line);
+    stroke('M-14 16Q-8 22 0 13Q8 22 14 16M-36 9L-48 6M-36 13L-48 17M36 9L48 6M36 13L48 17',line,3);
+  }
+  function pawPrint(color) {
+    path('M-24 8Q0 -34 24 8Q39 36 3 29Q-39 38 -24 8Z',color);
+    for (const a of [-29,-10,10,29]) oval(a,Math.abs(a)>20?-15:-31,8,12,color);
+  }
   function crest(x,y,s) {
     at(x,y,()=>{
       oval(0,0,66,66,'#454468','#b77862',5);
       oval(0,0,60,60,null,'#ffcf77',4);
-      path('M-42 -34L-18 -24Q0 -30 18 -24L42 -34L38 4Q36 28 0 34Q-36 28 -38 4Z',shade('#ffe299','#e89363',-34,64));
-      path('M-30 -9L-6 -4Q-22 8 -30 -9M30 -9L6 -4Q22 8 30 -9M-6 7H6L0 13Z','#64506e');
-      stroke('M-14 16Q-8 22 0 13Q8 22 14 16M-36 9L-48 6M-36 13L-48 17M36 9L48 6M36 13L48 17','#64506e',3);
+      catMark(shade('#ffe299','#e89363',-34,64),'#64506e');
     },s);
   }
 
@@ -605,17 +612,52 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
   }
 
   function lobby() {
-    windows();
-    floor();
+    skyline();
+    // Улица заканчивается за окном. Проход внутри холла занимает полосу
+    // пола от плинтуса до мебели, перед всеми рамами и бликами стекла.
+    const base=584;
+    const interior=officeStamp(0,90,1600,670,()=>{
+      windowFrames(base);
+      r(0,base,1600,756-base,shade('#7fa0b0','#cad8c6',base,90));
+      for(let x=-100;x<1750;x+=210){
+        const end=x+(x-800)*.64;
+        stroke('M'+x+' '+base+'L'+end+' 756','#6389a484',2.4);
+        stroke('M'+(x+3)+' '+base+'L'+(end+3)+' 756','#e6efe2aa',2);
+      }
+      for(const y of [620,672,738]){
+        r(0,y,1600,2,'#597b9c68');
+        r(0,y+2,1600,2,'#eef5df8c');
+      }
+      for(const x of [126,454,778,1095,1413]){
+        at(x,base,()=>path('M0 0H224L-30 172H-252Z','#ffedb648'));
+      }
+      r(0,base,1600,41,shade('#38417366','#39467500',base,41));
+      if(!variant)for(const x of [639,961])r(x-7,150,14,375,'#ffcc7b72');
+    });
+    const first=[1004,753,492,746,723,435][variant];
+    const walk=visitor(first,1,[0,3,2,1,3,2][variant],1.29,variant===4?127:91,658);
+    // В «Близнецах» пара в одинаковых рюкзаках идёт нога в ногу.
+    const behind=variant===1?visitor(first+100,1,3,1.29,91,658):
+      visitor([808,0,1074,1040,968,700][variant],-1,variant===5?3:1,1.09,79,624);
+    lobbyInterior=(ctx,t)=>{
+      interior(ctx);
+      behind(ctx,t);
+      walk(ctx,t);
+    };
     switch(variant){
       case 0:
         sofa(365,710);
         cafeTable(1096);
         plant(166,710,1.08); plant(1372,719,.96); plant(1458,726,.61);
         pendant(227,258); pendant(1363,284); pendant(1252,221,.67);
-        // Латунный профиль и подвесные часы в главном холле.
-        for(const x of [639,961])r(x-7,150,14,435,'#ffcc7b72');
+        // Крылья часов повторяют силуэт ускользающей премии.
         r(796,105,8,108,'#685472');
+        for(const side of [-1,1])at(800,211,()=>{
+          path('M48 -18Q122 -5 186 -34Q175 4 144 6L156 6Q146 30 115 30L123 33Q106 54 49 37Z',
+            shade('#fff8c5','#eca967',-25,58),'#976479',4);
+          stroke('M62 7Q117 15 150 -3M62 22Q96 31 122 19','#c6826d',4);
+          stroke('M52 -10Q117 0 172 -23',milk,5);
+        },side,1);
         lobbyClock(800,211,.88);
         break;
       case 1:
@@ -626,10 +668,34 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         }
         sofa(548,706);
         for(const x of [519,1081])pendant(x,238,.84);
+        // На двух снимках сотрудников один и тот же кот, второй в маскировке.
+        for (const side of [-1,1]) at(800+side*111,302,()=>{
+          stroke('M-44 -61V-170M44 -61V-170','#806982',4);
+          r(-72,-64,144,157,'#83577942',6);
+          r(-75,-69,144,156,'#ffe7b7',5,'#aa7678');
+          r(-63,-57,120,112,side>0?'#ab7992':'#648ca6',3);
+          path('M-50 55Q-46 17 0 18Q44 19 47 55Z','#50567b');
+          path('M-18 25L0 55L18 25Z','#ffebbb');
+          catMark('#ffc27e','#684261');
+          if (side>0) {
+            stroke('M-32 -11H33M-30 -10Q-25 16 -7 0L-5 -9M5 -9L7 0Q25 16 30 -10','#534261',6);
+            path('M0 13Q12 10 24 23Q12 27 0 20Q-12 27 -24 23Q-12 10 0 13','#534261');
+          }
+          r(-39,65,75,8,'#be9180',4);
+        },1,1,side*.075);
         break;
       case 2:
         for(const x of [0,325,1275,1600])plant(x,705,1.43);
         reception(804);
+        // Носки, обувь и лапы вытирать на входе.
+        for(const [x,y,a] of [[662,318,-.2],[752,355,.08],[843,318,.2],[935,355,.38]])
+          at(x,y,()=>pawPrint('#547d9ea1'),.84,.84,1.22+a);
+        at(555,535,()=>{
+          stroke('M0 -46V-32M-9 -46H9','#876370',6);
+          path('M-31 -5A31 31 0 0 1 31 -5Z',shade('#ffe396','#ca8656',-33,28),'#87566b');
+          r(-37,-6,74,7,'#705471',3);
+          stroke('M-18 -22L-23 -13',milk,5);
+        });
         pennants(140,21);
         hangingGarden(193,293,1.08); hangingGarden(1404,293,1.08);
         for (const x of [493,1107])pendant(x,241,.82);
@@ -641,7 +707,13 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
             r(-60,139,120,286,'#2d4d7b',6,'#404668',4);
             path('M-60 401H60V463L0 432L-60 463Z','#2d4d7b');
             stroke('M-54 164V451L0 425L54 451V164','#ffcb79',4);
-            crest(0,300,.68);
+            // Два ключа от запасного выхода. Зубцы смотрят в разные стороны.
+            at(0,271,()=>{
+              stroke('M0 19V115M2 91H26M2 111H18','#ffca7f',13);
+              oval(0,-8,32,32,null,'#ffca7f',10);
+              path('M-17 1L0 -16L17 1L0 11Z','#ffca7f');
+              stroke('M-22 -15Q-11 -37 11 -30M-3 32V104',milk,3);
+            },x<800?1:-1,1);
           });
         }
         sofa(213,709);cafeTable(1090);
@@ -665,6 +737,20 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
           glow(x,204,62,'#ffc4665c');
         }
         plant(551,721,.91);plant(1049,721,.91);
+        // Механический указатель этажей в правой шахте.
+        at(1334,387,()=>{
+          path('M-118 0A118 118 0 0 1 118 0Z','#5d496a','#edb371',7);
+          stroke('M-99 -6A99 99 0 0 1 99 -6','#d59068',4);
+          for(let i=-4;i<=4;i++)at(0,0,()=>r(-4,-91,8,i%2?13:24,'#ffda99',4),1,1,i*.33);
+          r(-133,0,266,16,'#a85e60',6,'#ffd899',4);
+        });
+        moving.push((ctx,t)=>{
+          ctx.save();ctx.translate(1334,383);ctx.rotate(.93*Math.sin(t*.85));
+          ctx.strokeStyle='#ffb778';ctx.lineWidth=7;
+          ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-65);ctx.stroke();
+          ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fillStyle='#ffe2aa';ctx.fill();
+          ctx.restore();
+        });
         pendant(800,266,1.43);
         break;
       case 5:
@@ -674,18 +760,132 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
           at(1178+i%2*228,292+Math.floor(i/2)*126,()=>{
             r(-110,-63,220,125,'#454468',8,'#7d7388');
             r(-100,-53,200,104,shade('#347891','#66b0bb',-52,103),4);
-            if(i%3===0)crest(0,0,.61);
+            if(i===0) {
+              // Сканер опознаёт рыбный скелет в багаже.
+              stroke('M-64 0H44M-71 -25L-53 0L-71 25Z M-28 -20L-12 0L-28 20M0 -20L16 0L0 20','#abf0dc',7);
+              path('M33 -24Q65 -24 78 0Q65 24 33 24Z','#abf0dc');
+              oval(52,-6,5,5,'#427389');
+            }
+            else if(i===3)crest(0,0,.61);
             else for(let j=0;j<8;j++)r(-83,-40+j*10,rand(96)+43,5,j%2?'#78e0d1':'#adddd4',2);
             for(let j=0;j<12;j++)r(-100,-49+j*8,200,2,'#273e6a30');
             oval(90,56,3,3,'#a4ffd7');
           });
         }
+        moving.push((ctx,t)=>{
+          ctx.fillStyle='#ebffce85';
+          ctx.fillRect(1178+89*Math.sin(t*1.35),242,5,101);
+        });
         glow(1304,337,333,'#4bfdff4d');
         plant(172,709,1.15); plant(911,708,.89);
         lamp(334,212); lamp(1268,175);
         break;
     }
     glowWindows();
+  }
+
+  // Запекаем сложные детали на маленькие холсты один раз при входе.
+  // В петле анимации двигаются только суставы и уже готовые рисунки.
+  function officeStamp(x,y,w,h,draw){
+    const target=c, layer=document.createElement('canvas');
+    const k=target.canvas.width/1600;
+    layer.width=Math.ceil(w*k);layer.height=Math.ceil(h*k);
+    try{
+      c=layer.getContext('2d');
+      c.setTransform(k,0,0,k,-x*k,-y*k);
+      c.lineCap=c.lineJoin='round';
+      draw();
+    }finally{c=target;}
+    return (ctx,dx=0,dy=0)=>ctx.drawImage(layer,x+dx,y+dy,w,h);
+  }
+
+  let lobbyInterior;
+  function visitor(start,dir,style,scale,pace,ground){
+    const edge=rainy?'#494e76':'#56567a',dark='#484d71';
+    const coat=['#7386a5','#9d7489','#718b96','#7d7197'][style];
+    const skin=style===2?'#ce9581':'#edb68f',hair=style%2?'#735065':'#484b6d';
+    const roller=style===2,pack=style===3;
+    const body=officeStamp(-48,-180,86,120,()=>{
+      path('M-16 -123Q8 -135 16 -113L23 -72Q8 -66 -23 -73Z',coat,edge,3.8);
+      path('M-6 -125L16 -98L14 -121Z','#f4e3c3');
+      stroke('M-18 -89L-15 -109Q-12 -123 -4 -123','#b1bcc9',2.4);
+      path('M-10 -119V-132Q-21 -146 -11 -157Q6 -170 17 -157L19 -148L25 -142L19 -139L18 -130L10 -128V-117L3 -113Z',skin,edge);
+      if(style%2)oval(-16,-158,11,11,hair,edge);
+      path('M-11 -129Q-27 -142 -16 -160Q-9 -170 6 -166L17 -169L14 -164Q29 -162 21 -153L10 -155L5 -143L-2 -144L-4 -132Z',hair,edge,2.4);
+      stroke('M-13 -154Q-10 -161 -2 -161','#aa8e9e',2.8);
+      oval(-4,-140,4,5,skin);
+      if(style%2===0){
+        r(9,-149,13,9,'#b4d2da',3,edge,2.8);
+        stroke('M-2 -146H8',edge,2.6);
+      }else{
+        oval(14,-146,1.9,2.6,dark);
+        oval(-5,-135,2.7,2.7,'#ffde84');
+      }
+      stroke('M14 -135H18','#ad746f',1.8);
+      if(pack){
+        r(-36,-115,28,47,'#ad7778',9,edge);
+        r(-40,-99,18,24,'#dda36b',4,edge);
+        stroke('M-19 -114Q10 -132 9 -98',edge,5);
+      }else{
+        stroke('M-4 -117L15 -98L15 -113','#e5ae68',3);
+        r(10,-97,11,14,'#efe3c1',2,edge,1.8);
+        r(12,-94,7,4,coat);
+      }
+    });
+    const luggage=!pack&&officeStamp(-76,-10,113,99,()=>{
+      if(roller){
+        stroke('M0 0L-34 46',edge,5);
+        r(-64,31,42,45,'#a4717c',8,edge);
+        for(const x of [-55,-43,-31])r(x,38,3,28,'#db9c86',2);
+        for(const x of [-55,-30])oval(x,77,5,5,dark);
+      }else{
+        r(-10,1,20,13,null,4,edge,4);
+        r(-24,9,54,34,edge,6);
+        r(-21,12,48,13,coat,4);
+        r(-2,20,9,7,'#e6b18a',2);
+      }
+    });
+    // В опорной фазе скорость подошвы относительно пола равна нулю.
+    // Дальняя нога и рука всегда находятся за корпусом.
+    function walk(ctx,t){
+      const distance=t*pace, phase=(distance/(112*scale)+start*.03)%1;
+      const x=dir>0?(distance+start+200)%2000-200:1800-(distance+1800-start)%2000;
+      if(x<-128||x>1728)return;
+      const bob=2.7*Math.cos(4*Math.PI*phase),swing=Math.cos(2*Math.PI*phase);
+      ctx.save();
+      ctx.translate(x,ground);ctx.scale(dir*scale,scale);
+      ctx.lineCap=ctx.lineJoin='round';
+      function ovalAt(x,y,w,h,fill){
+        ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+      }
+      function limb(x,y,kx,ky,ex,ey,width,color){
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(kx,ky);ctx.lineTo(ex,ey);
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+      }
+      ovalAt(4,0,54,7,'#30365e46');
+      if(roller)ovalAt(-66+3*swing,0,22,4,'#30365e58');
+      for(let j=0;j<2;j++){
+        const f=(phase+j*.5)%1, q=(f-.5)*Math.PI*2;
+        const foot=f<.5?28-112*f:-28*Math.cos(q);
+        const lift=f<.5?0:14*Math.sin(q);
+        const knee=foot*.48+10+lift*.77;
+        if(!lift)ovalAt(foot+5,0,19,3,'#2d305a78');
+        limb(0,-75+bob,knee,-41+bob-lift*.27,foot,-7-lift,14,j?edge:dark);
+        limb(foot-2,-5-lift,foot+3,-6-lift,foot+12,-5-lift,10,dark);
+        limb(foot-4,-2-lift,foot+6,-2-lift,foot+13,-2-lift,2.3,'#c9bec2');
+      }
+      ctx.translate(0,bob);
+      limb(3,-113,15-12*swing,-89,22-20*swing,-77,12,edge);
+      ovalAt(22-20*swing,-77,5,6,skin);
+      body(ctx);
+      const hand=roller?-23+3*swing:15*swing, wrist=roller?-82-bob:-65-3*swing*swing;
+      limb(-6,-111,hand*.67-7,-87,hand,wrist,15,edge);
+      limb(-6,-111,hand*.67-7,-87,hand,wrist,9,coat);
+      if(luggage)luggage(ctx,hand,wrist);
+      ovalAt(hand,wrist,6,5,skin);
+      ctx.restore();
+    }
+    return walk;
   }
 
   function lamp(x, y) {
@@ -735,11 +935,29 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         r(-27, -110, 54, 89, '#b0c5d1', 7, ink);
       } else {
         r(-107, -173, 214, 116, '#667e99', 6);
-        for (let i = 0; i < 9; i++) {
+        if (theme===1 && variant===4) {
+          // Весь рабочий стол занят окнами, закроешь одно — под ним ещё три.
+          for(let j=0;j<4;j++)at(-88+24*j,-164+10*j,()=>{
+            r(0,0,113,68,'#b4d7de',5,'#4d6482');
+            r(1,1,111,18,j===3?'#ac7194':'#7687c4',[4,4,0,0]);
+            stroke('M97 5L105 13M97 13L105 5',milk,3);
+            r(11,30,87,7,'#7291ab',3);
+            r(11,44,55,7,'#7291ab',3);
+          });
+          path('M60 -94L87 -74L76 -72L80 -61L73 -59L67 -69L59 -62Z',milk,'#435c83',2);
+        } else if (theme===1 && variant===5) {
+          // На соседних экранах дублёр подсвечен разными цветами.
+          const tint=x===195?'#9ae2da':'#f6b1c6';
+          at(0,-114,()=>{
+            catMark(tint,'#53638a');
+            for(let j=-4;j<=4;j++)r(-61,9*j,122,3,'#485a8682');
+            stroke('M-80 -21V-37H-64M64 -37H80V-21M-80 21V37H-64M64 37H80V21',tint,4);
+          },x===195?1:-1,1);
+        } else for (let i = 0; i < 9; i++) {
           r(-97 + (i % 4) * 11, -162 + i * 11, 40 + rand(82), 5, ['#8ad6cb', '#c4d1ec', '#f7d494'][i % 3], 2);
         }
         path('M30 -171H96L23 -59H-43Z M103 -165V-123L61 -59H34Z', '#fff8e21c');
-        r(89, -51, 15, 5, '#a1efc9', 2);
+        r(39, -52, 18, 7, '#456b7d', 3);
         r(69, -79, 45, 37, '#ffda85', 2);
       }
     });
@@ -772,6 +990,7 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(-320,-126,640,252,'#a76859',9,'#655276',4);
       r(-305,-111,610,222,'#d79865',4,'#f4ca89',6);
       for(let i=0;i<8;i++){
+        if (i%4<2) continue;
         const color=[milk,'#ffb987','#83cecb','#fed379'][i%4];
         at(-220+(i%4)*144,-90+(i>>2)*93,()=>{
           r(-54,5,111,85,'#75445c46',3);
@@ -781,10 +1000,148 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
           oval(-1,3,2,2,milk);
         },1,1,rand(.3)-.15);
       }
+      // Проект служебного кресла с реактивным двигателем.
+      at(-145,0,()=>{
+        const pen='#538398';
+        r(-136,-91,278,190,'#79435655',3);
+        r(-140,-96,278,190,'#dbead6',3);
+        for(let i=-6;i<=6;i++)r(i*20,-95,2,188,'#88b6b942');
+        for(let i=-4;i<=4;i++)r(-138,i*20,274,2,'#88b6b942');
+        stroke('M-13 22H71M13 21V55M-26 60L13 48L59 60M-34 -12L-11 0H63',pen,8);
+        for(const x of [-26,59])oval(x,63,9,9,'#b4d2cc',pen,5);
+        r(-15,1,93,19,'#9cc8c7',9,pen,5);
+        at(-24,-34,()=>r(-15,-43,32,89,'#9cc8c7',12,pen,5),1,1,-.28);
+        path('M-47 -40L-44 -9L-66 -1L-71 -43Z','#aaceca',pen,4);
+        path('M-76 -37L-115 -48L-101 -31L-127 -24L-105 -16L-118 -3L-76 -10Z','#f4be6c','#ca7a5d',4);
+        stroke('M33 -37H104L84 -52M104 -37L84 -21M11 -37H17',pen,5);
+        for(const a of [-122,122])oval(a,-83,6,6,'#ad4757','#6a4859',2);
+      },1,1,-.055);
     });
   }
 
-  function workstation(dx,reverse=false,luminous=false) {
+  // Сосед за столом. Кресло и ноги в статическом слое, поверх него —
+  // короткие серии печати, пауза на письмо и взгляд обратно в монитор.
+  function colleague(x,y,dir,size,kind,delay){
+    const files=variant===1;
+    const edge=moon?'#53547b':'#59617e', hair=['#655975','#825c73','#595b7d'][kind];
+    const skin=['#edbc9c','#d49c88','#edbd9e'][kind];
+    const shirt=['#8eb6cb','#e2a99d','#91bec1'][kind];
+    const cloth=moon?'#766992':'#66869f';
+    at(x,y,()=>{
+      oval(-1,152,91,9,'#35497455');
+      stroke('M-3 50V129M-62 141L-3 127L61 141',edge,13);
+      for(const wheel of [-62,-4,61])oval(wheel,145,9,10,cloth,edge);
+      for(const d of [23,0])at(d,0,()=>{
+        path('M-28 15Q-11 0 54 20Q74 22 74 39L78 132H52L39 57H-15Z',d?edge:cloth,edge,4);
+        path('M51 130H78Q105 132 98 144H50Z',edge);
+        stroke('M55 139H91','#abaabc',3);
+      });
+      path('M-41 27Q-47 46 -32 51H40L45 26Z',cloth,edge,4);
+      r(-75,47,122,23,cloth,10,edge,4);
+      at(-56,-46,()=>{
+        r(-21,-28,39,119,cloth,19,edge,4);
+        r(-13,-12,7,82,'#a8b8cd',4);
+      },1,1,-.15);
+      if(!files){
+        r(57,-12,95,11,edge,5);
+        for(let key=0;key<7;key++)r(64+12*key,-15,9,6,'#bbc7ce',2);
+      }
+    },dir*size,size);
+    const torso=officeStamp(-50,-109,118,159,()=>{
+      path('M-40 38Q-44 -9 -34 -64Q-29 -91 11 -84Q44 -81 42 -35L46 39Z',shade(shirt,cloth,-70,119),edge,4);
+      path('M-6 -86L25 -45L33 -80Z','#eae1c9',edge,3);
+      path('M18 -62L27 -68L36 -60L35 -51L45 -31L37 1L27 -35L26 -53Z','#ac7483');
+      stroke('M-30 -8Q-21 -31 -28 -52','#cee8dc',5);
+      r(-12,-99,32,25,skin,6,edge,3);
+    });
+    const face=officeStamp(-76,-78,154,149,()=>{
+      if(kind===1){
+        oval(-40,-31,28,30,hair,edge,4);
+        stroke('M-59 -32Q-55 -49 -41 -50','#c18d96',4);
+        oval(-24,-21,8,15,'#edc586',edge);
+      }
+      path('M-29 12Q-44 -16 -18 -33C10 -53 42 -35 42 -3L51 7L42 11Q43 39 15 38L-14 32Z',skin,edge,4);
+      path('M-31 16Q-55 0 -43 -27L-50 -43L-33 -39Q-12 -61 14 -49L10 -62L26 -49Q59 -47 51 -17Q30 -14 10 -27Q10 -15 -3 -12L-11 10Z',hair,edge,4);
+      stroke('M-27 -30Q-18 -39 3 -39','#a592ab',5);
+      oval(-13,10,10,12,skin,edge,3);
+      stroke('M-16 7L-10 12M29 24L39 22',edge,3);
+      oval(25,13,7,3,'#cf7c80');
+      if(kind!==1){
+        r(14,-12,32,24,'#cce2df',7,edge,3);
+        stroke('M-7 -4H14M19 -4L24 -8',edge,3);
+      }
+      if(kind===2){
+        stroke('M-19 4Q-36 -50 4 -48','#8fb6c3',8);
+        oval(-20,5,16,19,cloth,edge,3);
+        stroke('M-17 10Q-4 32 19 27',edge,4);
+        oval(19,27,6,4,edge);
+      }
+    });
+    const page=files&&officeStamp(-35,-95,75,111,()=>{
+      r(-26,-79,57,79,'#c09279',4,edge,3);
+      r(-30,-86,55,72,'#efe7c9',3,edge,3);
+      for(let j=0;j<4;j++)r(-23,-70+j*11,35-j%2*13,4,'#aaa292',2);
+      r(-34,-24,67,35,'#d7ad79',3,edge,3);
+    });
+    moving.push((ctx,t)=>{
+      const u=t+delay, waves=Math.sin(6*u);
+      const look=Math.max(0,Math.sin(1.25*u))**4;
+      const lean=8-12*look+1.6*waves;
+      const work=files?0:1-look, beat=work*Math.sin(u*19);
+      ctx.save();ctx.translate(x,y);ctx.scale(dir*size,size);
+      ctx.lineCap=ctx.lineJoin='round';
+      function type(near){
+        const reach=files?84:near?85:121;
+        const h=files?-44-look*11:(near?-20:-27)-(near?beat:-beat)*3-2*work;
+        const elbow=near?29:64;
+        ctx.beginPath();ctx.moveTo((near?-12:21)+lean,-59);ctx.lineTo(elbow,-17+beat*2);ctx.lineTo(reach,h);
+        ctx.strokeStyle=edge;ctx.lineWidth=28;ctx.stroke();
+        ctx.strokeStyle=near?shirt:'#9caac0';ctx.lineWidth=21;ctx.stroke();
+        ctx.strokeStyle=skin;ctx.lineWidth=14;ctx.beginPath();
+        ctx.moveTo(reach,h);ctx.lineTo(reach+14,h+3);ctx.stroke();
+      }
+      type(false);
+      // Наклон от пояса, бёдра остаются на сиденье.
+      ctx.save();ctx.translate(0,33);ctx.rotate(lean/105);
+      torso(ctx,0,-33);
+      ctx.restore();
+      if(files){
+        ctx.save();ctx.translate(102,-24);ctx.rotate(.2+.14*look);page(ctx);ctx.restore();
+      }
+      type(true);
+      ctx.save();ctx.translate(5+lean*1.6,-117+waves*1.8-4*look);
+      ctx.rotate((files?.21:.07)+.03*waves-.19*look);
+      face(ctx);
+      const blink=Math.cos(u*2.35)>.994;
+      ctx.fillStyle=edge;ctx.beginPath();
+      ctx.ellipse(34,-1,blink?6:3,blink?1.5:6,0,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    });
+  }
+
+  function mail(x,delay){
+    const notice=officeStamp(-2,-3,94,48,()=>{
+      r(1,2,86,36,'#64728e',7);
+      r(0,0,86,35,'#d8e5e3',7,'#44647d',2.4);
+      r(7,8,27,19,'#7292ac',4);
+      stroke('M8 10L20 19L32 10','#c4e6e8',2.5);
+      r(40,10,31,5,'#8ba4b5',2);
+      r(40,19,19,5,'#8ba4b5',2);
+      oval(79,6,6,6,'#dc8972','#f9debc',2);
+    });
+    moving.push((ctx,t)=>{
+      const f=((t+delay)*1.25+.83)%(2*Math.PI);
+      const a=Math.max(0,Math.min(1,f*3,(3.25-f)*2.5));
+      if(!a)return;
+      ctx.save();ctx.globalAlpha=a*.88;
+      notice(ctx,x-96,392-6*a);
+      ctx.restore();
+    });
+  }
+
+  function workstation(dx,{reverse=false,luminous=false,sideSeat=false}={}) {
+    const delay=(dx>500?2.36:0)+variant*.67;
     at(dx,0,()=>{
       r(0,490,715,143,shade('#7cbabb','#5493ab',490,103),17,ink);
       r(3,497,709,8,'#b8dcd7');
@@ -793,7 +1150,7 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         r(x-9,698,39,12,ink,4);
       }
       r(28,569,652,44,'#495f83b8');
-      stroke('M171 595Q221 681 302 600Q346 671 386 608','#494469',5);
+      stroke('M171 578C180 665 271 681 302 578Q343 688 386 578','#494469',5);
       r(0,557,715,28,'#d78d6a',5,'#865978');
       r(3,562,709,6,milk);
       r(516,586,152,117,'#7c94b0',4,ink);
@@ -805,50 +1162,84 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         const back=!luminous && (reverse?x===195:x===460);
         display(x,557,back);
         if(!back){
-          glow(x,451,139,luminous?'#68ffff9d':'#80fff63a');
+          if(x===(reverse?460:195))mail(dx+x,delay);
+          glow(x,451,139,luminous?'#68ffff44':'#80fff63a');
           moving.push((ctx,t)=>{
-            const k=(t*.46+x*.227+dx)%1;
+            // Левый стол «Дублёра» начинается за краем кадра.
+            const k=(t*.46+x*.227)%1;
             ctx.fillStyle=luminous?'#9cfdff9e':'#c3fff962';
-            ctx.fillRect(dx+x-98,389+k*90,180,2);
-            if(Math.sin(t*5+x)>.3)ctx.fillRect(dx+x+94,505,10,5);
+            ctx.fillRect(dx+x-98,389+k*84,180,2);
+            if(Math.sin(t*5+x)>.3)ctx.fillRect(dx+x+42,506,12,4);
           });
         }
       }
       cup(644,557); steam(dx+644,521);
+      const books=sideSeat?278:30;
       for(let i=0;i<3;i++){
-        r(30+18*i,550-i*9,88,9,i%2?'#eec97c':'#b87883',2,'#765979',2);
-        r(32+18*i,552-i*9,81,4,milk,2);
+        r(books+18*i,550-i*9,88,9,i%2?'#eec97c':'#b87883',2,'#765979',2);
+        r(books+2+18*i,552-i*9,81,4,milk,2);
       }
-      swivel(reverse?390:260,724,luminous?'#574b86':dx>500?'#9972a5':'#3f959d');
     });
+    colleague(dx+(sideSeat?60:327),557,reverse||sideSeat?1:-1,.93,(variant+Number(dx>500))%3,delay);
   }
 
   function desks() {
-    windows();
+    skyline();
+    windowFrames();
     floor();
     switch(variant){
       case 0:
         blinds(94,169,544,6);
         blinds(961,169,545,9);
-        workstation(0); workstation(885,true);
+        // Перфолента принтера уже зацепилась за жалюзи.
+        for(const [x,y,a] of [[455,246,.13],[1375,286,-.08]])at(x,y,()=>{
+          path('M-76 0H76L64 73L89 97H-62L-87 73Z','#cdbbb3','#73698a');
+          path('M-76 0H76L64 73H-87Z','#fff2c9','#958196');
+          path('M-62 97H89L68 139H-84Z','#fae6bd','#958196');
+          for(const j of [-63,63])for(let i=0;i<4;i++)oval(j-i*2,12+i*16,4,4,'#a69095');
+          for(let i=0;i<3;i++)r(-44,15+i*15,89-i*16,6,'#92a3ae',2);
+          for(let i=0;i<11;i++)r(-62+i*13,103,7,3,'#ae8490');
+        },.86,.86,a);
+        workstation(0); workstation(885,{reverse:true});
         lamp(323,207);lamp(1277,207);
         plant(800,707,.89);
         break;
       case 1:
         cabinet(-7,443);cabinet(1156,450);
+        // Эмалированная табличка в архиве.
+        at(1378,296,()=>{
+          oval(0,7,106,106,'#553e6288');
+          oval(0,0,106,106,'#f1dea8','#77516c',6);
+          oval(0,0,93,93,null,'#c4676c',11);
+          path('M-59 -23H-36L-6 -51V51L-36 23H-59Z','#514e78');
+          stroke('M18 -21Q38 0 18 21M39 -39Q76 0 39 39','#514e78',9);
+          stroke('M-65 -65L65 65','#c4676c',13);
+        },.92,.92,.07);
         // Лестница архива.
         at(294,702,()=>{
           for(let y=-475;y<0;y+=59)r(-86,y,170,13,'#af876b',4,'#745473');
           for(const x of [-89,77])r(x,-505,18,510,'#d5a077',7,'#785673',4);
         },1,1,.161);
         cafeTable(809);
+        colleague(520,589,1,.85,1,.3);
         pendant(797,268,1.3);
         plant(1093,722,1.03);
         break;
       case 2:
+        // Вьюнок забрался к потолку по оконным переплётам.
+        for(const x of [639,961])at(x,165,()=>{
+          stroke('M0 0C-84 53 73 82 0 134Q-45 164 -12 222','#458477',7);
+          for(const [dx,y,a] of [[-21,23,-1],[-12,62,.87],[18,102,-1],[3,126,1],[-20,166,-1],[-21,194,1]])
+            at(dx,y,()=>{
+              path('M0 0Q24 -35 67 0Q45 41 0 0Z',shade('#9dd961','#4e9974',-20,44),'#447e73');
+              stroke('M2 0L45 4','#c7de79',4);
+            },a,1,.28*a);
+          for(let i=0;i<5;i++)at(-14,224,()=>oval(0,-16,11,15,'#f49288','#b6787c',2),1,1,i*Math.PI*.4);
+          oval(-14,224,10,10,'#ffe79d');
+        },x>800?-1:1,1);
         for(const x of [185,385,1320,1513])plant(x,699,1.05+rand(.45));
         for(const x of [88,290,476,1243,1463])hangingGarden(x,223+rand(74),.7+rand(.48));
-        workstation(453,true);
+        workstation(728,{reverse:true});
         pendant(795,209,.81);
         break;
       case 3:
@@ -861,12 +1252,13 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         break;
       case 4:
         for(const x of [0,1325])cabinet(x,275);
-        workstation(190,true,true);workstation(944,false,true);
+        workstation(159,{reverse:true,luminous:true});
+        workstation(885,{luminous:true,sideSeat:true});
         for(const x of [354,1223])pendant(x,261,.91);
         break;
       case 5:
         for(const x of [665,918])r(x,162,20,526,'#536089');
-        workstation(-90,false,true);workstation(975,true,true);
+        workstation(-90,{luminous:true});workstation(975,{reverse:true,luminous:true});
         for(const x of [303,1297]){
           lamp(x,203);
           glow(x,395,336,x<800?'#70fff378':'#ff9ccd79');
@@ -969,9 +1361,13 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         }
       }
       stroke('M-53 -24H49Q46 35 18 42H-21Q-49 35 -53 -24Z M48 -14C92 -35 79 16 39 15M-61 53H58', chalk, 6);
-      stroke('M-21 -45Q-12 -54 -21 -65M-3 -39C12 -54 -14 -62 1 -76M18 -41Q30 -53 20 -64', '#ffe4aabf', 4);
+      // Четыре порции и ни одного тормоза.
+      for (const x of [-33,-11,11,33]) at(x,-35,()=>{
+        stroke('M0 0C14 -18 -14 -21 1 -42','#ffe4aabf',4);
+      });
       path('M-12 -5Q-10 -16 0 -7Q12 -16 12 -5Q11 3 0 11Q-14 3 -12 -5Z', '#ef9786');
-      stroke('M-74 -44L-91 -58M-77 -19H-102M74 -45L91 -60M78 -20H103', '#ffbc77', 4);
+      stroke('M-75 -18H-111M-65 4H-94M-57 26H-79M80 33H99M88 13H114', '#ffbc77', 4);
+      for(const x of [-35,35])oval(x,58,11,11,'#486869',chalk,5);
     });
     at(823, 510, () => {
       r(-120, -72, 196, 72, shade('#304164', '#9496a6', -57, 55), 8, '#5e5370');
@@ -984,11 +1380,36 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(-130, -110, 211, 7, '#ffca95', 4);
       for (const x of [-91, -21, 48]) {
         oval(x, -84, 16, 16, '#eadab6', '#805766');
-        at(x, -84, () => stroke('M0 5V-10', '#8e6864'), 1, 1, rand(2) - 1);
-        r(x - 9, -55, 18, 12, '#a2a3a5', 2, '#505770');
-        cup(x, -11);
+        stroke('M'+(x-10)+' -88q10 -15 20 0','#dc9a71',3);
+        r(x - 9, -55, 18, 9, '#a2a3a5', 2, '#505770');
+        at(x,-11,()=>cup(0,0),.72);
       }
       r(-139, -13, 235, 13, '#b8c5c6', 5, '#666381');
+    });
+    // Три группы набирают давление по очереди. Через мгновение
+    // струя истончается и за ней остаётся последняя капля.
+    moving.push((ctx,t)=>{
+      ctx.save();
+      ctx.lineCap='round';
+      for(let j=0;j<3;j++){
+        const x=732+j*70-(j===2?1:0), f=(t+6-j*.68)%5;
+        const pressure=Math.min(1,f*1.7,Math.max(0,3.8-f)*1.6);
+        const a=-1.24+2.56*pressure+.04*Math.sin(21*t);
+        ctx.strokeStyle='#975365';ctx.lineWidth=3.5;
+        ctx.beginPath();ctx.moveTo(x,426);ctx.lineTo(x+11*Math.sin(a),426-11*Math.cos(a));ctx.stroke();
+        ctx.fillStyle=pressure>.7?'#fff5b4':'#d49777';
+        ctx.fillRect(x+19,424,5,5);
+        if(f>.45&&f<2.8){
+          const stream=Math.min(1,(f-.45)*5,(2.8-f)*4);
+          ctx.fillStyle='#88534e';ctx.fillRect(x-2,464,4*stream,12*stream);
+          ctx.fillStyle='#e99f56';ctx.fillRect(x-1,464,2,11*stream);
+          ctx.fillStyle='#a26a53';ctx.fillRect(x-8,475,16,2);
+        }else if(f>=2.8&&f<3.36){
+          ctx.fillStyle='#a96b48';ctx.beginPath();
+          ctx.arc(x,464+35*(f-2.8)**2,2.4,0,Math.PI*2);ctx.fill();
+        }
+      }
+      ctx.restore();
     });
     oval(969, 510, 34, 3, '#4d284235');
     cup(962, 510);
@@ -1013,16 +1434,25 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       for (let i = 0; i < 24; i++) {
         at(0, 0, () => oval(0, -124, 4, 4, '#fff6c1'), 1, 1, i * Math.PI / 12);
       }
-      // Крендель на эмалированной вывеске.
-      const pretzel = 'M-48 54C36 9 2 -109 70 -42C149 37 15 86 -55 46C-139 11 -28 -115 -23 -40Q-20 1 43 53';
-      stroke(pretzel, '#b47265', 30);
-      stroke(pretzel, '#efbc80', 24);
-      stroke(pretzel, '#ffdb9d', 7);
+      // До вывески тоже добрались. Следы зубов и крошки на эмали.
+      const bite='M9 -90A90 90 0 1 0 90 -3Q58 -1 61 -28Q27 -19 34 -53Q9 -49 9 -90Z';
+      at(0,7,()=>path(bite,'#d08161','#673958',6));
+      path(bite,shade('#ffc6a5','#ea7982',-74,142),'#ffdf97',6);
+      oval(-2,3,33,33,'#755374','#ffdb95',8);
+      stroke('M-67 -14Q-58 -50 -25 -59','#ffe4b2',9);
+      for(const [x,y,a] of [[-60,26,.1],[-28,55,.8],[9,66,-.3],[56,36,.55],[65,11,-.8],[-15,-68,.94]])
+        at(x,y,()=>r(-4,-11,8,22,'#fff2c2',4),1,1,a);
       glow(0, 0, 200, '#ffbd723b');
     });
     moving.push((ctx, t) => {
       ctx.save();
       ctx.translate(795, 296);
+      for(let j=0;j<3;j++){
+        const q=(t*.57+j*.32)%1;
+        ctx.globalAlpha=Math.min(1,5*(1-q),q*6);
+        ctx.fillStyle='#ffc49a';ctx.beginPath();
+        ctx.arc(33+j*13+q*28,-70+j*14-43*q+70*q*q,6-j*.8,0,2*Math.PI);ctx.fill();
+      }
       for (let i = 0; i < 24; i++) {
         const f = .56 + .4 * Math.sin(t * 3 - i * Math.PI / 3);
         ctx.globalAlpha = f;
@@ -1050,8 +1480,17 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         r(12, y, 327, 9, '#ebbc8b', 4);
       }
       r(7, -168, 336, 145, '#9ae0ed22', 10, '#a6d9d5');
-      path('M134 -165H214L116 -26H36Z M233 -165H264L167 -26H136Z', '#fbf7da44');
       r(-9, -20, 367, 20, '#ed9481', 5, '#a56572');
+    });
+    const glint=new Path2D('M0 345H76L-14 484H-90Z M91 345H116L26 484H1Z');
+    moving.push((ctx,t)=>{
+      for(let i=0;i<2;i++){
+        ctx.save();ctx.translate(i?1030:233,0);
+        ctx.beginPath();ctx.rect(10,345,330,139);ctx.clip();
+        ctx.translate(-122+580*((t*.142+.32+i*.53)%1),0);
+        ctx.fillStyle='#f5fbff43';ctx.fill(glint);
+        ctx.restore();
+      }
     });
   }
 
@@ -1080,11 +1519,38 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         stroke('M0 0Q-16 -23 -9 -52M-8 -19L-29 -32V-41M-10 -25L8 -38L11 -66M11 -47L23 -52', '#e88f82', 9);
       }, .6 + rand(.46));
       for (let i = 0; i < 26; i++) oval(461 + i * 28, 420, 10 + rand(16), 6 + rand(10), i % 2 ? '#a4d5ba' : '#739aac');
+      // Рыбный патруль с капитаном в иллюминаторе.
+      const submarine=officeStamp(-136,-82,246,145,()=>{
+        const rim='#397994';
+        stroke('M-25 -37V-67H8M-87 2H-126',rim,14);
+        stroke('M-25 -40V-67H8','#f8bf79',7);
+        r(-102,-47,204,96,shade('#ffed9e','#e48e67',-41,80),48,rim,5);
+        stroke('M-90 24H-34M33 24H90','#bf7067',7);
+        for(const x of [-61,61])oval(x,-5,13,13,'#6eb6c4',rim,5);
+        oval(0,0,42,42,'#517798',rim,4);
+        oval(0,0,36,36,'#416c83','#a6dfdf',4);
+        at(0,1,()=>catMark('#ffc27f','#784d5c'),.6);
+      });
       path('M517 170H630L722 416H575Z M744 163H760L876 402H830Z', shade('#fff8c25f', '#dfefb100', 169, 236));
       const body = new Path2D('M-21 0Q0 -30 29 0Q1 28 -21 0L-42 14Q-35 0 -42 -13Z');
       moving.push((ctx, t) => {
         ctx.save();
         ctx.clip(pane);
+        ctx.save();
+        ctx.translate(761+64*Math.sin(t*.52),294+13*Math.sin(t*1.35));
+        ctx.rotate(.058*Math.sin(t*1.35+.9));
+        ctx.globalAlpha=.78;
+        submarine(ctx);
+        ctx.beginPath();ctx.ellipse(-124,2,7,6+25*Math.abs(Math.cos(t*10)),0,0,Math.PI*2);
+        ctx.fillStyle='#ffcb79';ctx.fill();
+        ctx.strokeStyle='#397994';ctx.lineWidth=3;ctx.stroke();
+        for(let i=0;i<5;i++){
+          const age=(i/5+t*.79)%1;
+          ctx.globalAlpha=.8*(1-age);
+          ctx.beginPath();ctx.arc(-136-65*age,2+Math.sin(age*10+i)*7-36*age*age,2+5*age,0,Math.PI*2);
+          ctx.strokeStyle='#deffff';ctx.lineWidth=2;ctx.stroke();
+        }
+        ctx.restore();
         for (let i = 0; i < 7; i++) {
           const f = (t * (.022 + .003 * i) + .38 * i) % 1;
           const x = i % 2 ? 1190 - f * 788 : 401 + f * 788;
@@ -1116,6 +1582,14 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       at(0, -160, skyline);
       r(440, 159, 720, 276, shade('#829fc677', '#b9ddd378', 170, 235));
       for (const x of [673, 928]) r(x, 163, 13, 284, '#8db4c4', 2, '#536f8b');
+      // Нарисованная пальцем на запотевшем стекле семейка утят.
+      for(const [x,y,size] of [[565,301,.58],[790,344,.46],[1031,297,.94]])at(x,y,()=>{
+        const mist='#efffffca';
+        path('M60 -11Q108 -8 70 2Q68 23 43 23Q44 67 -8 62Q-71 59 -72 0Q-35 22 7 11Q-14 -12 8 -34Q48 -61 60 -11Z',
+          '#ecfaff33',mist,7);
+        oval(42,-18,5,5,mist);
+        stroke('M-38 28Q-17 58 11 31M-84 72H51M-57 87H-8M8 87H40',mist,6);
+      },size);
       moving.push((ctx, t) => {
         ctx.save();
         ctx.clip(pane);
@@ -1153,6 +1627,13 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       path('M-54 -5H54Q36 38 19 38H-19Q-36 38 -54 -5ZM-16 42H16V48H-16Z', '#bf6352');
       stroke('M-17 -12Q-27 -22 -18 -33M-4 -12Q-14 -22 -4 -33M8 -12Q-1 -24 7 -33M-33 -30L50 -50M-30 -37L45 -57', '#bf6352', 4);
     });
+    // У супа на вывеске выросли курьерские крылья.
+    for (const sign of [-1,1]) at(795,252,()=>{
+      const cream='#fcd697';
+      path('M94 -11Q169 -8 215 -38Q220 -1 177 2L205 4Q193 29 152 27L178 34Q146 54 94 32Z',cream);
+      stroke('M103 8L156 5M103 23L130 24','#c36559',5);
+      stroke('M248 -11H322M245 11H291M240 33H312',cream,8);
+    },sign,1);
     for (const x of [348, 1252]) {
       at(x, 245, () => {
         stroke('M0 -88V-155M0 81V164', '#ad6567', 7);
@@ -1167,6 +1648,12 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         pulseLight(x, 244, 215, 287, '#ffbe4d77', 2.2);
       });
     }
+    const lid=officeStamp(-94,-48,188,57,()=>{
+      r(-21,-37,42,22,'#ac6571',9,'#744d65',4);
+      path('M-82 0Q-73 -27 0 -27T82 0Z',shade('#ffe4b4','#d19983',-30,30),'#936375',3);
+      stroke('M-49 -10Q-42 -16 -22 -18',milk,4);
+      r(-86,-4,172,8,'#f8d2a4',4,'#96616e',3);
+    });
     for (const x of [605, 973]) at(x, 510, () => {
       r(-85, -61, 170, 61, shade('#efcfac', '#bc9192', 0, 0, -67, 140), 14, '#845873');
       r(-109, -50, 28, 12, '#a97579', 6, '#79536b');
@@ -1175,7 +1662,14 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(-67, -50, 8, 41, '#ffe6d2', 4);
       r(-51, -50, 4, 41, '#ffe6d2', 2);
       r(-82, -11, 164, 6, '#ac6a7382', 3);
-      steam(x, 441);
+      steam(x, 417);
+      moving.push((ctx,t)=>{
+        const q=Math.max(0,Math.sin(t*3.2+x)),hop=q*q*(.72+.28*Math.sin(t*1.6+x));
+        ctx.save();ctx.translate(x,445-hop*12);
+        ctx.rotate(hop*(x<800?-.127:.127));
+        lid(ctx);
+        ctx.restore();
+      });
     });
   }
 
@@ -1235,14 +1729,34 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     if (variant === 2 || variant === 5) kitchenWindow(variant === 5);
     if (variant === 4) noodleBar();
     if (variant === 3) {
+      // Кухонный таймер. Деления превращаются в дуги разогрева.
+      for(const side of [-1,1])at(800,246,()=>{
+        path('M19 -70Q48 -119 89 -87Q116 -62 73 -33Z','#bd5e65','#855169',4);
+        stroke('M40 -80Q57 -99 76 -86','#ffb686',6);
+        stroke('M99 -34Q116 -20 113 -1M115 -51Q145 -24 137 6','#ac6073',6);
+      },side,1);
       lobbyClock(800, 246, 1.02);
       jars(492, 316, 3);
       jars(996, 316, 3);
       r(420, 356, 742, 8, '#756376', 3);
-      for (const x of [478, 548, 620, 1040, 1103]) at(x, 355, () => {
-        stroke('M-4 -4L0 55', '#758094', 7);
-        if (x === 620) r(-18, 35, 36, 42, '#d6d6c7', 5, '#757389');
-        else oval(0, 55, 14, 21, '#d6d6c7', '#757389');
+      const cutlery=[478,548,620,1040,1103];
+      const tools=[false,true].map(flat=>officeStamp(-24,-9,48,92,()=>{
+        stroke('M0 0V55', '#758094', 7);
+        if(flat){
+          r(-18,35,36,42,'#d6d6c7',5,'#757389');
+          for(const dx of [-9,0,9])r(dx-2,44,4,23,'#9b97a2',2);
+        }else oval(0,55,14,21,'#d6d6c7','#757389');
+        stroke('M-7 54V49L-5 45',milk,4);
+        oval(0,0,5,5,'#d6d6c7','#757389',2);
+      }));
+      moving.push((ctx,t)=>{
+        // Звон таймера отдаётся по рейке и раскачивает приборы по очереди.
+        for(let i=0;i<cutlery.length;i++){
+          const q=(t+5-i*.1)%5;
+          ctx.save();ctx.translate(cutlery[i],356);
+          ctx.rotate(Math.sin(q*7)*(.34*Math.exp(-q*1.2)+.026));
+          ctx.globalAlpha=.84;tools[i===2?1:0](ctx);ctx.restore();
+        }
       });
     }
     if (variant === 2 || variant === 3) {
@@ -1277,14 +1791,24 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
           const y = 499 - 8 * i;
           r(1011, y, 147, 11, '#cee1ce', 7, '#7898a3', 2);
         }
-        moving.push((ctx, t) => {
-          const f = (t * .57) % 1;
-          const y = 460 + Math.min(f * f * 112, 41);
-          ctx.fillStyle = '#d1f6fc';
-          ctx.beginPath(); ctx.ellipse(825, y, 4, 3 + f * 6, 0, 0, 2 * Math.PI);
-          ctx.globalAlpha = Math.min(1, (1 - f) * 2.5);
-          ctx.fill();
-          ctx.globalAlpha = 1;
+        oval(825,504,79,4,'#77abc2');
+        moving.push((ctx,t)=>{
+          // Под носиком растёт капля, затем падает и разбивается о мойку.
+          const f=(t*.76)%1;
+          ctx.save();ctx.fillStyle='#ccf5fb';ctx.strokeStyle='#508ba9';ctx.lineWidth=1.8;
+          if(f<.76){
+            const drop=Math.max(0,(f-.51)/.25), size=Math.min(1,f*3);
+            ctx.beginPath();ctx.ellipse(825,468+size*5+27*drop*drop,5*size,9*size,0,0,2*Math.PI);
+            ctx.fill();ctx.stroke();
+          }else{
+            const splash=(f-.76)/.24;
+            ctx.strokeStyle='#d5feff';ctx.globalAlpha=1-splash;
+            ctx.beginPath();ctx.ellipse(825,503,7+39*splash,2+3*splash,0,0,Math.PI*2);ctx.stroke();
+            for(const dir of [-1,1]){
+              ctx.beginPath();ctx.arc(825+dir*(6+22*splash),499-58*splash*(1-splash),3.7,0,Math.PI*2);ctx.fill();
+            }
+          }
+          ctx.restore();
         });
       }
       if (variant !== 2) jars(152, 500, 3);
@@ -1327,7 +1851,12 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         r(-136 + i * 58, 15 - i * 26, 34, 79 + i * 26, '#76b4aa91', 4, '#73a6a6', 4);
       }
       stroke('M-174 -121V96H307M-149 -12L-107 -48L-51 -29L58 -124M60 -91V-124H26', pen, 5);
-      stroke('M-391 -81H-273M-390 -57H-315M-390 -34H-250M-390 -10H-334', '#8a989c', 6);
+      // Три хлопка начальства записаны в план мероприятй.
+      at(-303,-49,()=>{
+        for(const [x,y,a] of [[-54,-13,-.42],[0,6,.1],[54,-13,.48]])
+          at(x,y,()=>pawPrint('#bf6557'),.76,.76,a);
+        stroke('M-94 36H93M-69 49H64M-17 -40L-30 -57M0 -46V-70M18 -40L32 -59',pen,5);
+      });
       at(220, -36, () => {
         path('M-27 21Q-38 -53 0 -87Q36 -60 27 21L19 37H-19Z', '#f7eccd', pen, 5);
         stroke('M-26 7L-46 36V58L-17 37M26 7L46 36V58L17 37M-21 -48H21M-17 46H17', pen, 5);
@@ -1352,24 +1881,81 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     lamp(1175, 157);
     glow(425, 218, 234, '#ffbe6e7c');
     glow(1175, 218, 234, '#ffbe6e7c');
+    // Первый слайд — уже нарисованный график. Дальше ракета берёт
+    // с собой шефа, а на Луне появляется его фирменная печать.
+    const pages=[0,1].map(landing=>officeStamp(0,0,530,250,()=>{
+      const pen='#795e78', blue='#658da6', red='#c46f62';
+      r(0,0,530,250,shade('#d6d5bd','#f2d6ac',0,250));
+      for(let y=18;y<250;y+=28)r(0,y,530,2,'#94608616');
+      for(let x=14;x<530;x+=28)r(x,0,2,250,'#94608612');
+      for(const [x,y] of [[74,164],[450,58],[215,94],[104,47],[299,41],[309,195],[465,133]]) {
+        r(x-9,y,18,3,blue);
+        r(x-1,y-7,3,17,blue);
+      }
+      c.setLineDash([9,11]);
+      stroke('M22 211Q137 202 156 150C194 45 87 90 158 126Q209 146 290 107',blue,4);
+      c.setLineDash([]);
+      at(410,145,()=>{
+        oval(0,0,65,65,'#efbb7f',pen,4);
+        for(const [x,y,d] of [[-32,-27,14],[19,-27,9],[18,33,16],[-26,17,7]])oval(x,y,d,d,'#d49573');
+        if(landing) {
+          stroke('M-12 -61V-139',pen,5);
+          path('M-9 -138Q24 -150 65 -131V-89Q27 -108 -9 -95Z',red,pen,3);
+          at(25,-117,()=>pawPrint('#ffe0a6'),.46);
+        }
+      });
+      at(landing?289:278,landing?124:108,()=>{
+        path('M-27 21Q-38 -53 0 -87Q36 -60 27 21L19 37H-19Z','#f4e3bf',pen,5);
+        path('M-22 -48L0 -84L22 -48Z M-24 0L-45 35V54L-19 34M24 0L45 35V54L19 34',red,pen,4);
+        oval(0,-13,23,23,blue,pen,4);
+        at(0,-12,()=>catMark('#f9c17b',pen),.45);
+        stroke('M-14 49V82M1 51V105M14 46V69',red,5);
+      },.94,.94,landing?-.23:1.04);
+    }));
+    moving.push((ctx,t)=>{
+      const p=t/3.65%3, k=p%1;
+      if(p<1)return;
+      ctx.save();
+      if(p>=2&&k<1/9)pages[0](ctx,655,218);
+      ctx.globalAlpha=Math.min(1,k*9,(3-p)*9);
+      pages[Math.floor(p)-1](ctx,655,218);
+      ctx.restore();
+    });
   }
 
   function exchange() {
     r(0, 100, 1600, 172, '#433c69', 5, '#533657', 6);
     r(0, 248, 1600, 14, '#ce9771');
     r(0, 255, 1600, 5, '#ffdf95');
+    const quotes=[];
     for (let i = 0; i < 8; i++) {
       const x = 16 + i * 200, col = (i % 3) ? '#80cfb9' : '#f89b87';
       r(x, 108, 168, 126, shade('#242652', '#433562', 108, 120), 8, '#75627c');
       glow(x + 78, 201, 114, col + '35');
       for (let j = 0; j < 5; j++) {
         const h = 9 + rand(59), dx = x + 16 + j * 28;
-        r(dx, 192 - h, 22, h, col + 'be', 3);
-        r(dx, 192 - h, 22, 4, '#e8ffff79', 2);
+        if(i%3!==0 && i!==7)quotes.push([dx,h,i+j*.62]);
+        else {
+          r(dx, 192 - h, 22, h, col + 'be', 3);
+          r(dx, 192 - h, 22, 4, '#e8ffff79', 2);
+        }
       }
+      // Курс падает на красных табло. Последнее, наоборот, оптимистично растёт.
+      if(i%3===0 || i===7) at(x+84,153,()=>{
+        const chart='M-67 -29L-29 5L-9 -16L25 16L38 4L66 32M66 8V32H41';
+        stroke(chart,'#412f55',11);
+        stroke(chart,i===7?'#b8f2cd':'#ffaf84',6);
+      },1,i===7?-1:1);
       for (let j = 0; j < 4; j++) r(x + 14 + j * 35, 205, 28, 9, j ? '#a695c767' : col, 3);
     }
     moving.push((ctx, t) => {
+      // Индексы по очереди растут и проваливаются, как волна по табло.
+      for (const [x,height,delay] of quotes){
+        const h=12+height*.68+17*Math.sin(t*1.52-delay)+7*Math.cos(t*2.9-delay);
+        const top=192-Math.max(9,h);
+        ctx.fillStyle='#78bdafaa';ctx.fillRect(x,top,22,192-top);
+        ctx.fillStyle='#c2e9dbb9';ctx.fillRect(x,top,22,4);
+      }
       ctx.fillStyle = '#fff4bd';
       for (let i = 0; i < 8; i++) {
         const n = Math.floor(t * 1.8 + i * 1.63) % 4;
@@ -1411,6 +1997,16 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       glow(x, y, 80, '#7aeaffd8');
       oval(x, y, 8, 8, '#fff5cb');
     }
+    // Участники созвона. Кто-то опять забыл включить микрофон.
+    for (const [x,y,muted] of [[420,371,false],[702,239,true],[1173,340,false]]) at(x,y,()=>{
+      const tone=muted?'#eda7a6':'#9de2d4';
+      r(-63,-48,126,96,'#344978',13,tone,4);
+      at(-7,1,()=>catMark(tone,'#344978'),.87);
+      oval(49,33,23,23,'#354874',tone,3);
+      r(45,19,8,17,tone,4);
+      stroke('M39 30A10 10 0 0 0 59 30M49 40V46',tone,3);
+      if(muted)stroke('M34 19L64 47','#f7a4aa',5);
+    });
     path('M560 175H665L458 501H353Z M703 175H729L522 501H496Z M1134 175H1242L1035 501H927Z', '#cbf6fb1d');
     const links = new Path2D('M532 294Q672 178 797 274Q908 204 996 297L1044 423M532 294L594 405Q665 299 797 274');
     moving.push((ctx, t) => {
@@ -1429,6 +2025,14 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         ctx.arc(x, y, f * 35 + 8, 0, Math.PI * 2);
         ctx.globalAlpha = .7 * (1 - f);
         ctx.stroke();
+      }
+      // Микрофон в центре выключен. На других двух по очереди
+      // появляется живая диаграмма голоса.
+      const speaker=t%6<3;
+      ctx.globalAlpha=.84;ctx.fillStyle='#baf9e8';
+      for(let j=0;j<5;j++){
+        const h=3+Math.abs(Math.sin(j*1.5+t*10)*Math.sin(t*Math.PI/3))*13;
+        ctx.fillRect((speaker?371:1124)+8*j,(speaker?406:375)-h/2,4,h);
       }
       ctx.restore();
     });
@@ -1452,6 +2056,16 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       path('M185 419Q206 397 221 459L191 468Z', '#d09077', '#774866', 3);
       oval(197, 415, 11, 11, '#eaba79', '#9d6474');
     }, x ? -1 : 1, 1);
+    // Ночной мобиль за портьерами: звёзды и спящие полумесяцы.
+    for (const side of [-1,1]) at(800,150,()=>{
+      const gold='#f5cb92';
+      stroke('M305 -54V124M397 -54V178M255 -54V87',gold,3);
+      path('M328 124A49 49 0 1 0 344 202Q267 213 328 124Z',gold);
+      stroke('M280 165Q286 174 294 165','#8f6682',4);
+      for (const [x,y,k] of [[397,189,1],[255,98,.62]])at(x,y,()=>{
+        path('M0 -34L10 -10L36 -9L15 7L22 32L0 18L-21 32L-14 6L-36 -9L-10 -10Z',gold);
+      },k);
+    },side,1);
     glow(791, 293, 356, '#e5c4ff45');
     pulseLight(798, 266, 206, 166, '#d8eaff6d', 1.05);
     moving.push((ctx, t) => {
@@ -1504,23 +2118,156 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     for (const x of [589, 1019]) at(x, 96, () => {
       path('M-56 4H56V308L0 375L-56 308Z', shade('#a42943', '#6c2c51', 130, 224), '#fcc26a', 6);
       stroke('M-45 22V298L0 356L45 298V22', '#ffbf78', 3);
-      // Знак кота на штандартах.
-      path('M-24 172Q0 130 24 172Q39 200 3 193Q-39 202 -24 172Z', '#eeb66c');
-      for (const a of [-29, -10, 10, 29]) oval(a, Math.abs(a) > 20 ? 149 : 133, 8, 12, '#eeb66c');
+      at(0,164,()=>pawPrint('#eeb66c'));
     });
     for (const x of [251, 1341]) {
+      // Пара призовых печатей в витринах начальника.
+      at(x<800?122:1478,365,()=>{
+        r(-105,-119,210,119,'#552f4b',4,'#b36d52');
+        r(-88,-115,176,107,shade('#4c2644','#b35a45',-113,103),3);
+        path('M-19 -58Q-10 -68 -25 -82Q-34 -107 0 -107Q34 -107 25 -82Q10 -68 19 -58Z',
+          shade('#ffc978','#a65237',-100,34),'#7a4346');
+        r(-60,-58,120,28,'#ffb557',9,'#904143');
+        stroke('M-16 -96Q-4 -105 12 -98M-48 -49H26',milk,5);
+        r(-65,-35,130,11,'#8e4044',4,'#6c2f47');
+        r(-76,-21,152,21,'#e28b52',4,'#6e3443');
+        r(-45,-15,90,8,'#ffdc84',2);
+      },.91);
       pendant(x, 238, .83);
       glow(x, 278, 230, '#ffb4496b');
+    }
+    // Позолота на наградных печатях ловит свет по очереди.
+    const glint=new Path2D('M0 -21L4 -4L17 0L4 4L0 21L-4 4L-17 0L-4 -4Z');
+    moving.push((ctx,t)=>{
+      const k=(t*.42+.33)%2, s=Math.sin((k%1)*Math.PI)**8;
+      if(s<.03)return;
+      ctx.save();ctx.translate(k<1?114:1471,278);
+      ctx.rotate(k*2);ctx.scale(s,s);ctx.fillStyle='#ffefb6';ctx.fill(glint);
+      ctx.restore();
+    });
+  }
+
+  function delegates(nightRoom,sofaSeat) {
+    // Начало координат — таз. Высота сиденья определяет положение
+    // стоп на полу, край стола проходит перед коленями и пиджаком.
+    const asleep=variant===4,reading=variant===1;
+    const left=[535,246,553,546,391,593][variant];
+    const right=[1084,1338,925,925,1128,957][variant];
+    const bottom=sofaSeat?626:588, size=sofaSeat?.82:.97;
+    const edge=nightRoom?'#383156':'#61415c', pants=nightRoom?'#514c7d':'#615775';
+    const hair=nightRoom?'#423965':'#64475d', skin=nightRoom?'#ba94aa':'#dfaa90';
+    const rim=nightRoom?'#c3bee0':'#ffe0ae', blush=nightRoom?'#9f7696':'#c37e78';
+    const shadow=nightRoom?'#211d4d70':'#68375061';
+    for(const dir of [1,-1]){
+      const x=dir>0?left:right, bun=dir<0;
+      const jacket=nightRoom?(bun?'#756192':'#5c5780'):(bun?'#ad7182':'#737696');
+      const light=nightRoom?'#9b93bf':bun?'#dca4a7':'#abb3c6';
+      if(!sofaSeat)swivel(x-dir*24,697,nightRoom?'#524979':'#945a61',.94);
+      at(x,bottom,()=>{
+        oval(12,21,76,10,shadow);
+        oval(60,102,53,7,shadow);
+        // Более дальняя нога выдвинута вперёд. Обе ступни стоят на полу.
+        path('M7 -13L62 -11Q79 -10 78 7L77 82H56L51 14L3 15Z',edge,edge,4);
+        path('M56 81H77L79 89Q98 90 98 99H56Z',edge,edge,3);
+        stroke('M80 91L88 93',light,3);
+        path('M-34 -11L40 -10Q61 -11 60 8L51 84H26L31 19L-19 18Q-38 15 -34 -11Z',pants,edge,4);
+        stroke('M8 -2H40Q50 -2 50 9L46 36M31 74L49 74',light,3);
+        path('M28 82H50L52 90Q70 91 71 102H24Z',hair,edge,4);
+        stroke('M51 92L59 94M26 101H70',light,3);
+        // Рука за корпусом и кисть на дальнем колене.
+        stroke('M17 -70Q30 -55 35 -34L57 -27',edge,24);
+        stroke('M17 -70Q30 -55 35 -34L57 -27',jacket,17);
+        if(!reading)oval(61,-24,13,9,skin,edge,3);
+        path('M-37 0Q-42 -34 -35 -64Q-31 -86 -9 -88L10 -87Q36 -83 33 -45L29 -8Z',
+          shade(light,jacket,-86,65),edge,4);
+        r(-9,-107,23,26,skin,5,edge,3);
+        path('M-15 -88L7 -79L17 -87L25 -42Z',rim,edge,3);
+        path('M-14 -84L-3 -61L4 -61L-3 -54L21 -25Z',jacket,edge,3);
+        if(!bun)path('M6 -77L13 -78L17 -69L23 -49L15 -59L13 -68Z','#ae586e');
+        stroke('M-32 -11L-13 -13',light,3);
+        if(reading)at(57,-28,()=>{
+          r(-11,-60,42,58,'#b07571',4,edge,4);
+          r(-6,-56,32,49,'#efd5ae',3);
+          r(0,-60,19,7,edge,3);
+          for(let i=0;i<4;i++)r(-1,-45+i*7,i%2?15:21,3,'#ac8380');
+          path('M7 1Q8 -11 15 -9L27 -7Q33 -1 28 4L13 6Z',skin,edge,3);
+          stroke('M15 -4L24 -3',blush,2);
+        },1,1,.25);
+      },dir*size,size);
+      const head=officeStamp(-58,-54,106,98,()=>{
+        if(bun){
+          oval(-34,-26,20,20,hair,edge,4);
+          stroke('M-47 -29Q-43 -41 -30 -38',light,4);
+          stroke('M-31 -19L-22 -35',rim,5);
+        }
+        path('M-24 11Q-36 -16 -12 -30Q30 -44 32 -5L41 6L33 10Q34 34 14 33L-10 27Z',skin,edge,4);
+        path(bun?
+          'M-14 20Q-39 14 -35 -16Q-31 -41 -1 -43Q29 -43 34 -20Q10 -17 3 -27Q4 -8 -9 -1Z':
+          'M-14 20Q-35 16 -34 -10L-42 -22L-31 -23L-41 -38Q-22 -31 -7 -42L-12 -51Q2 -50 12 -42L20 -46Q42 -39 37 -18Q24 -10 6 -17L-6 5Z',hair,edge,4);
+        stroke('M-26 -21Q-19 -32 0 -33',light,4);
+        oval(-10,9,9,10,skin,edge,3);
+        stroke('M-12 6L-7 11M22 22L30 21',edge,3);
+        oval(14,14,6,3,blush);
+        if(bun)oval(-11,19,4,4,rim,edge,2);
+        else{
+          r(10,-10,27,19,shade('#d7dbe2','#a5b8cc',-10,20),6,edge,3);
+          stroke('M-4 -5H10M14 -4L18 -7',edge,3);
+        }
+        if(asleep)stroke('M17 0Q22 6 27 0',edge,3);
+        else oval(23,0,3,5,edge);
+      });
+      const palm=officeStamp(-12,-16,35,34,()=>{
+        path('M-8 -7L2 -13Q8 -15 7 -8L16 -7Q25 -2 17 7Q11 12 -8 7Z',skin,edge,3);
+        stroke('M12 1L18 2',blush,2);
+      });
+      moving.push((ctx,t)=>{
+        const phase=t*(asleep?1.27:2.55)+dir*1.6;
+        const nod=Math.sin(phase),turn=Math.sin(phase*.47);
+        const vote=!sofaSeat&&Math.max(0,Math.sin(.86*t+dir*1.57+variant*.84))**2;
+        ctx.save();ctx.translate(x,bottom);ctx.scale(dir*size,size);
+        ctx.save();
+        ctx.translate(asleep?12:5,-120+nod*2+(asleep?7:0));
+        ctx.rotate(asleep?.43+nod*.11:reading?.17+turn*.09:turn*.11+.08*nod-vote*.21);
+        head(ctx);ctx.restore();
+        // Локоть опирается на бедро или стол. При чтении кисть держит
+        // планшет, во сне обе руки лежат на коленях.
+        const elbow=sofaSeat?1:13, y=sofaSeat?-23:-35;
+        const angle=reading?-.42+.03*nod:asleep?.02+.028*nod:-.14-1.11*vote;
+        ctx.lineCap=ctx.lineJoin='round';
+        ctx.beginPath();ctx.moveTo(-19,-66);ctx.quadraticCurveTo(-22,y-4,elbow,y);
+        ctx.lineTo(elbow+42*Math.cos(angle),y+42*Math.sin(angle));
+        ctx.lineWidth=28;ctx.strokeStyle=edge;ctx.stroke();
+        ctx.lineWidth=21;ctx.strokeStyle=jacket;ctx.stroke();
+        ctx.translate(elbow,y);ctx.rotate(angle);
+        ctx.fillStyle=light;ctx.fillRect(31,-10,8,20);
+        palm(ctx,49,0);ctx.restore();
+      });
     }
   }
 
   function boardroom() {
     const nightRoom = variant === 3 || variant === 4;
-    if (variant !== 3 && variant !== 5) windows();
+    if (variant !== 3 && variant !== 5) {
+      skyline();
+      windowFrames();
+    }
     floor(nightRoom ? '#8974ae' : '#d79183', nightRoom ? '#514069' : '#883f5d');
     if (!variant) briefing();
     if (variant === 1) {
       for (const x of [100, 1119]) blinds(x, 166, 380, 7);
+      // К жалюзи прищепками прикреплены обе версии договора.
+      for(const side of [-1,1])at(800+side*493,357,()=>{
+        r(-80,-89,182,214,'#73426442',6);
+        r(-91,-96,182,214,'#f9e3b9',5,'#b08c82',4);
+        r(-25,-109,50,24,'#647892',5);
+        for(let i=0;i<6;i++)r(-67,-62+i*16,i%3===2?90:133,6,'#858491',3);
+        stroke('M-70 85H57','#ab8276',3);
+        stroke('M-75 79Q-5 -7 -32 70Q-37 85 -12 54L-10 73L65 56','#6788a6',5);
+        at(40,57,()=>{
+          oval(0,0,39,39,null,'#bf6174',5);
+          pawPrint('#bf6174');
+        },.73,.73,side*.4);
+      },.91,.91,side*.13);
       path('M864 167H998L391 756H147Z M1041 167H1080L520 756H469Z', '#fff0bd31');
       lamp(327, 172);
       lamp(1273, 172);
@@ -1534,33 +2281,74 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     if (variant === 0 || variant === 1 || variant === 3) {
       for (const x of [151, 1450]) plant(x, 716, variant === 3 ? .91 : 1.25);
     }
-    if (variant === 1 || variant === 4) {
-      for (const x of [360, 1237]) {
-        at(x, 709, () => sofa(-242, 0), .86);
-      }
-    } else {
-      for (const x of [458, 762, 1066]) swivel(x, 697, nightRoom ? '#524979' : '#945a61', .94);
+    const sofaSeat=variant===1||variant===4;
+    if(sofaSeat) {
+      at(360,709,()=>sofa(-242,0),.86);
+      at(variant===1?1240:1200,709,()=>sofa(-242,0),-.86,.86);
+    }else swivel(762,697,nightRoom?'#524979':'#945a61',.94);
+    delegates(nightRoom,sofaSeat);
+    if(!sofaSeat) {
       r(306, 582, 988, 30, nightRoom ? '#28284b' : '#713d54', 9);
       for (const x of [344, 1172]) r(x, 591, 82, 120, '#a6796c', 5, '#855f69');
       r(261, 568, 1078, 29, nightRoom ? '#766794' : '#bf7257', 9, '#583954');
       r(271, 573, 1058, 6, nightRoom ? '#9eb6df' : '#ffd89d', 4);
-      for (const x of [516, 1126]) {
-        r(x, 556, 96, 11, '#744c63', 3);
-        r(x + 4, 558, 87, 5, '#f1dedb');
-        r(x + 6, 549, 90, 8, '#60849f', 2);
-      }
-      cup(481, 568);
-      laptop(959, 568);
-      cup(1250, 568);
-      if (!variant) steam(1251, 531);
-      if (variant !== 5) for (const x of [362, 1115]) swivel(x, 731, nightRoom ? '#585887' : '#6995a2');
+      // Ближние спинки закрывают край стола, чашки и бумаги, но не
+      // сидящих по другую сторону стола. Кэшируем этот план целиком.
+      const desk=officeStamp(252,476,1070,268,()=>{
+        for (const x of [516, 1126]) {
+          r(x, 556, 96, 11, '#744c63', 3);
+          r(x + 4, 558, 87, 5, '#f1dedb');
+          r(x + 6, 549, 90, 8, '#60849f', 2);
+        }
+        cup(481,568);laptop(variant===5?818:variant===0?959:1041,568);
+        cup(variant===5?1250:846,568);
+        if(variant!==5)for(const x of [362,1210])swivel(x,731,nightRoom?'#585887':'#6995a2');
+        c.globalCompositeOperation='source-atop';
+        r(252,476,1070,268,shade('#361c5900',nightRoom?'#17144273':'#3f21575c',390,345));
+      });
+      moving.push(ctx=>desk(ctx));
+      if (!variant) steam(846, 531);
     }
     const tints = ['#f785601c', '#fff4be14', '#f2a0a223', '#6546a928', '#422f843b', '#b03a5629'];
     r(0, 351, 1600, 405, shade('#361c5900', nightRoom ? '#17144273' : '#3f21575c', 390, 345));
     ambience(tints[variant], nightRoom ? '#a8ebff' : '#ffeb99');
   }
 
-  function serverRack(x, y, w, h, light) {
+  // Дефлекторы стоек, общие для всего зала. Обод остаётся неподвижным,
+  // ротор и блик вращаются вместе. Место под монитор шефа свободно.
+  function rackCooling(light,centers) {
+    if(!centers.length)return;
+    const rotor=officeStamp(-34,-34,68,68,()=>{
+      const vane=shade('#afc8dd','#6d79a5',-29,29);
+      for(let j=0;j<5;j++)at(0,0,()=>{
+        path('M-3 -5C-21 -23 -6 -32 10 -28Q14 -27 10 -20Q4 -15 5 -4Z',vane);
+        stroke('M-5 -12Q-10 -25 4 -27',light+'8e',2);
+      },1,1,j*Math.PI*.4);
+      oval(0,0,8,8,'#8195bb','#303766');
+      stroke('M-3 0H3','#283662',3);
+    });
+    const fans=[];
+    for (const x of centers) {
+      const y=306;
+      r(x-92,y-42,184,86,'#3f4873',6,'#272e55',4);
+      for(const sign of [-1,1]){
+        const cx=x+42*sign;
+        oval(cx,y,36,36,'#20264f','#7d94b2',4);
+        oval(cx,y,32,32,null,light+'95',2);
+        oval(x+83*sign,y-32,3,3,'#9bacca');
+        oval(x+83*sign,y+33,3,3,'#9bacca');
+        fans.push([cx,y,sign*(x<800?2.36:2.81)]);
+      }
+    }
+    moving.push((ctx,t)=>{
+      for(const [x,y,speed] of fans){
+        ctx.save();ctx.translate(x,y);
+        ctx.rotate(t*speed+.19*Math.sin(1.7*t+x));rotor(ctx);ctx.restore();
+      }
+    });
+  }
+
+  function serverRack(x, y, w, h, light, cooled) {
     const frame = '#30315b', face = '#616695';
     r(x + 13, y, w, h, '#272654', 8, frame, 5);
     r(x, y, w, h, shade('#718fbb', '#494880', y, h), 8, frame, 4);
@@ -1589,10 +2377,11 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     });
     glow(x + w / 2, y + h, 163, light + '78');
     pulseLight(x + w / 2, y + h - 6, 166, 47, light + '71', 1.77);
+    const topRows=cooled?2:0;
     moving.push((ctx, t) => {
       ctx.fillStyle = light;
       ctx.globalAlpha = .82;
-      for (let j = 0; j < rows; j++) {
+      for (let j = topRows; j < rows; j++) {
         const a = Math.floor(t * (2 + j % 3) + x * 1.56 + j * 7.79) % 3;
         ctx.fillRect(x + w - 75 + a * 19, y + 57 + spacing * j, 6, 6);
       }
@@ -1632,6 +2421,11 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     }
     r(695, 347, 210, 170, '#8ee5ee', 5);
     r(701, 353, 198, 155, shade('#5274a0', '#323a71', 353, 153));
+    // След из двух зеркальных профилей на матовом стекле. Свет расходится к краям.
+    for (const sign of [-1,1]) at(800,427,()=>{
+      path('M17 38L42 34V22Q24 23 25 8L12 6L23 -13L18 -24L24 -56L42 -38Q74 -43 78 -12V9L62 25V35L85 44V58H17Z','#8bdde7');
+      stroke('M29 -13L43 -10M22 8L9 12M29 12L16 21','#38608c',4);
+    },sign,1);
     path('M713 353H753L700 429V372Z M800 353H814L711 505H701Z M848 353H895L797 505H749Z', '#8ee2e94b');
     for (const x of [459, 521, 617, 929, 1061, 1146]) {
       const start = 800 + (x - 800) * (517 - 427) / (703 - 427);
@@ -1641,6 +2435,16 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     glow(799, 407, 335, light + 'ad');
     pulseLight(800, 230, 303, 159, '#9dfff480', 1.14);
     path('M679 516H925L1250 754H315Z', shade('#91e4f346', '#578bd538', 517, 190));
+    // Сканирующая полоса расходится из шва между зеркальными профилями.
+    const reflection=officeStamp(0,0,30,155,()=>{
+      r(0,0,30,155,shade('#d3ffff00','#d3ffff9c',0,0,0,30));
+      r(26,0,3,155,'#e1ffffc9');
+    });
+    moving.push((ctx,t)=>{
+      const k=(t*.36+.25)%1;
+      ctx.save();ctx.translate(800,353);ctx.globalAlpha=.78*Math.sin(Math.PI*k);
+      reflection(ctx,68*k);ctx.scale(-1,1);reflection(ctx,68*k);ctx.restore();
+    });
   }
 
   function tapeLibrary(light) {
@@ -1672,7 +2476,24 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(x - 109, 543, 193, 57, '#433b6e', 6);
       for (let j = 0; j < 11; j++) r(x - 96 + j * 16, 555, 10, 34, j < 7 ? light : '#665584', 2);
     }
-    stroke('M681 461L788 490L916 461', '#a386a8', 6);
+    // Магнитная лента проходит через два ролика и головку записи.
+    stroke('M681 461L721 487H875L916 461','#2c2153',13);
+    stroke('M681 461L721 487H875L916 461','#d1acc2',4);
+    for (const x of [725,871]) {
+      oval(x,472,15,15,'#9777a2','#353057',4);
+      oval(x,472,6,6,'#ffd9b7');
+    }
+    const tape=new Path2D('M682 461L721 487H875L916 461');
+    moving.push((ctx,t)=>{
+      ctx.save();ctx.strokeStyle='#ffdfb6';ctx.lineWidth=5;
+      ctx.setLineDash([17,63]);ctx.lineDashOffset=-t*85;ctx.stroke(tape);
+      ctx.restore();
+    });
+    // На катушках одна и та же метка архива.
+    for(const x of [604,992])at(x,365,()=>{
+      oval(0,0,38,38,'#4e4875','#cfafce',5);
+      pawPrint('#e9c2e3');
+    },.73);
     pulseLight(801, 279, 276, 179, '#e188eb6f', 1.29);
     for (const y of [265, 348, 431]) {
       oval(796, y, 23, 23, '#8889b0', '#57447c', 3);
@@ -1688,6 +2509,10 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     r(657, 291, 276, 150, '#2d4466', 13, '#94b0cb', 9);
     r(935, 326, 16, 76, '#94b0cb', 6);
     for (let i = 0; i < 5; i++) r(674 + i * 49, 308, 41, 115, i < 3 ? light : '#37597a', 6);
+    // Батарея клюёт носом. Элементы заряда остаются видны через спящую мордочку.
+    path('M665 292L649 240L719 289M875 289L941 240L925 292',light,'#426386',5);
+    stroke('M687 355Q706 377 726 355M761 355Q780 377 800 355M732 387Q744 397 756 387','#2c4966',8);
+    stroke('M962 331H981L962 351H981M988 293H1016L988 321H1016',light,6);
     glow(733, 359, 212, light + '7d');
     for (let i = 0; i < 13; i++) {
       const x = 672 + i * 19;
@@ -1704,6 +2529,7 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       ctx.fill();
       ctx.globalAlpha = 1;
     });
+    const wires=new Path2D('M458 421Q471 426 480 443L548 521H584');
     for (const x of [0, 1600]) at(x, 0, () => {
       for (let i = 0; i < 5; i++) at(0, -26 * i, () => {
         stroke('M302 412H419Q463 412 480 443L548 521H647', '#243452', 16);
@@ -1712,6 +2538,19 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(588, 395, 61, 143, '#6c8bac', 8, '#364971', 4);
       for (let i = 0; i < 5; i++) r(598, 410 + i * 26, 42, 9, light, 3);
     }, x ? -1 : 1, 1);
+    moving.push((ctx,t)=>{
+      ctx.save();
+      ctx.setLineDash([21,252]);ctx.strokeStyle='#c2ffdf';ctx.lineWidth=4;
+      for(let sign=1;sign>=-1;sign-=2){
+        if(sign<0){ctx.translate(1600,0);ctx.scale(-1,1);}
+        for(let i=0;i<5;i+=2){
+          ctx.save();ctx.translate(0,-26*i);
+          ctx.lineDashOffset=-t*97-i*40-sign*23;ctx.stroke(wires);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    });
   }
 
   function ventilation(light) {
@@ -1733,6 +2572,16 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       glow(x, 418, 234, light + '54');
       glow(x, 639, 181, light + '55');
     }
+    // После «уборки» в решётке застрял полосатый носок.
+    const sock=officeStamp(-48,-93,142,184,()=>{
+      const seam='#514678';
+      path('M-34 -73H28V17L65 35C98 48 73 97 38 81L-15 60Q-34 51 -34 26Z',
+        shade('#f2b2c3','#c879a0',-66,135),seam,5);
+      r(-46,-88,86,30,'#e1c4bf',8,seam,4);
+      for (const y of [-44,-18,8])r(-31,y,57,12,'#f2d6c6');
+      path('M-31 22Q-3 19 -3 62Q-33 49 -31 22ZM58 35Q95 48 65 77L42 81Z','#f1ceb2');
+    });
+    const rush=new Path2D('M52 -45L86 -58M55 -22H108M51 2L83 11');
     const blade = new Path2D('M-16 -23C-92 -118 -22 -171 42 -146Q67 -136 43 -112Q10 -76 24 -19Z');
     const grille = new Path2D();
     const vane = shade('#aea2db', '#6261a3', -143, 111);
@@ -1741,6 +2590,13 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       grille.arc(0, 0, a, 0, Math.PI * 2);
     }
     moving.push((ctx, t) => {
+      ctx.save();
+      ctx.translate(787,260);ctx.scale(.86,.86);
+      ctx.rotate(-.19-.14*Math.sin(t*3)-.04*Math.sin(t*6));
+      ctx.translate(0,77);sock(ctx);
+      ctx.globalAlpha=.54+.35*Math.cos(t*3);
+      ctx.strokeStyle=light;ctx.lineWidth=5;ctx.stroke(rush);
+      ctx.restore();
       for (const x of [451, 1150]) {
         ctx.save();
         ctx.translate(x, 418);
@@ -1784,6 +2640,18 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       oval(0, 0, 114, 114, null, '#8ab2b8', 15);
       oval(0, 0, 46, 46, '#437388', '#305779', 6);
     });
+    // У хранилища два считывателя — для отпечатка лапы и для ключа.
+    for(const x of [501,1099])at(x,430,()=>{
+      r(-67,-75,134,157,'#344166',17,'#7192a6',6);
+      r(-52,-60,104,126,'#245069',9,'#65aeac',3);
+      if(x<800){
+        at(0,7,()=>pawPrint(light),.87);
+        for(let i=0;i<5;i++)r(-34,-29+i*14,68,4,'#245069');
+      }else{
+        oval(0,-18,22,22,null,light,9);
+        stroke('M0 4V42H18M1 21H16',light,9);
+      }
+    },.71);
     for (const x of [523, 1002]) {
       for (const y of [304, 483]) {
         r(x, y, 81, 80, shade('#90bac5', '#476d8f', y, 80), 9, '#354b75', 5);
@@ -1800,6 +2668,11 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         ctx.arc(804, 429, 221, start, start + .78);
         ctx.stroke();
       }
+      // Контроль двух факторов идёт по очереди, от отпечатка к ключу.
+      const read=t*.48%2, k=read%1, x=read<1?501:1099;
+      ctx.save();ctx.globalAlpha=.88*Math.sin(Math.PI*k);
+      ctx.fillStyle='#b9ffeb';ctx.fillRect(x-34,388+84*k,68,4);
+      ctx.globalAlpha*=.28;ctx.fillRect(x-34,379+84*k,68,10);ctx.restore();
     });
   }
 
@@ -1826,9 +2699,25 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       for (let x = 620; x < 989; x += 32) r(x, y + 25, 16, 18, light, 3);
     }
     path('M682 228H763L682 361Z M799 228H831L681 448V412Z M916 477V559L874 607H819Z', '#ffffdc51');
+    // Нить накаливания реактора складывается в знак питания.
+    const power='M771 271A54 54 0 1 0 829 271M800 251V305';
+    stroke(power,'#af4b6c',22);
+    stroke(power,'#fff6af',12);
+    for (const x of [606,994]) for(const y of [277,320,363,492,535,578])
+      at(x,y,()=>stroke('M-31 4L0 -6L31 4','#f2ba8b',6));
     glow(802, 386, 379, '#ff704782');
     pulseLight(800, 390, 276, 389, '#ffc35eb1', 2.87);
+    const inlet=new Path2D('M454 263Q501 263 530 286L540 294');
     moving.push((ctx, t) => {
+      ctx.save();ctx.lineWidth=6;ctx.strokeStyle='#ffcf91';
+      ctx.setLineDash([23,184]);
+      for(let j=0;j<4;j++){
+        ctx.save();ctx.translate(0,51*j);
+        ctx.lineDashOffset=-t*77-j*43;ctx.stroke(inlet);
+        ctx.translate(1600,0);ctx.scale(-1,1);ctx.stroke(inlet);
+        ctx.restore();
+      }
+      ctx.restore();
       ctx.fillStyle = '#ffefab89';
       for (let i = 0; i < 18; i++) {
         const x = 684 + (i * 43) % 228;
@@ -1855,9 +2744,11 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       r(x, 101, 41, 90, '#7882aa', 4, frame);
       r(x + 6, 105, 5, 75, '#b9c9e8');
     }
+    const data=new Path2D('M120 179C120 351 543 129 536 316');
+    const returnLine=new Path2D('M73 181C100 394 461 98 437 302');
     for (const x of [0, 1600]) at(x, 0, () => {
-      stroke('M120 179C120 351 543 129 536 316', '#252448', 15);
-      stroke('M73 181C100 394 461 98 437 302', hue, 10);
+      paint(data,null,'#252448',15);
+      paint(returnLine,null,hue,10);
       stroke('M26 166C28 357 329 184 337 293', light, 7);
       r(17, 158, 18, 14, frame, 4);
       r(61, 170, 24, 18, frame, 4);
@@ -1865,16 +2756,37 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     }, x ? -1 : 1, 1);
     [mirrorHall, tapeLibrary, powerGrid, ventilation, vault, reactor][variant](light);
     const wide = variant === 0 || variant === 3;
+    // Учитываем, где провод уходит за шкаф или стену зеркального зала.
+    const visible=new Path2D();
+    visible.rect(0,191,wide?235:218,42);
+    if(!wide)visible.rect(219,192,variant===1?237:310,72);
+    moving.push((ctx,t)=>{
+      for(const sign of [-1,1]){
+        ctx.save();
+        if(sign<0){ctx.translate(1600,0);ctx.scale(-1,1);}
+        ctx.clip(visible);
+        const offset=t*(88+5*variant)+sign*91;
+        ctx.setLineDash(wide?[16,79]:[23,237]);ctx.lineWidth=6;
+        ctx.strokeStyle=light;ctx.lineDashOffset=-offset;ctx.stroke(data);
+        ctx.setLineDash(wide?[11,93]:[14,322]);ctx.lineWidth=4;
+        ctx.strokeStyle='#e3faff';ctx.lineDashOffset=offset*1.14;ctx.stroke(returnLine);
+        ctx.restore();
+      }
+    });
     const w = wide ? 237 : 218;
     const positions = wide ? [0, 1363] : [0, 227, 1146, 1374];
     const led = ['#7df7ff', '#fbbb8a', '#79ffdd', '#89cffe', '#75ffdd', '#72e0fb'][variant];
+    const fans=[];
     for (const x of positions) {
       const y = x > 0 && x < 1350 ? 267 : 235;
-      serverRack(x, y, w, 701 - y, led);
+      const cooled=variant!==3&&(x===0||x>1350&&variant!==0&&variant!==5);
+      if(cooled)fans.push(x+w*.5);
+      serverRack(x, y, w, 701 - y, led, cooled);
       at(x + w * .5, 702, () => {
         path('M-80 0H80L101 53H-101Z', shade(led + '86', led + '00', 0, 54));
       });
     }
+    rackCooling(led,fans);
     glow(303, 275, 393, hue + '69');
     glow(1372, 564, 431, hue + '5e');
     r(0, 511, 1600, 245, shade('#351f5900', '#2717536e', 535, 197));
@@ -1979,15 +2891,255 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
     }
   }
 
+  function holidayCorner(){
+    // Уголок отдыха устроен прямо на соседней крыше.
+    at(1424,504,()=>{
+      const shadeColor='#59446e';
+      r(-164,0,390,69,'#67557a',3);
+      r(-170,-6,401,13,'#956075',5);
+      stroke('M-159 -6H209','#f1b484',4);
+      stroke('M-63 -16L-25 -174',shadeColor,9);
+      at(-29,-149,()=>{
+        path('M-120 0Q-96 -62 0 -62Q90 -62 120 0Z','#e17975',shadeColor,4);
+        path('M-75 0Q-64 -46 0 -62Q-30 -45 -26 0ZM75 0Q64 -46 0 -62Q30 -45 26 0Z','#ffdfae');
+        for(let i=0;i<5;i++)r(-120+i*48,0,48,18,i%2?'#f2cd99':'#b96275',[0,0,16,16]);
+      },1,1,.23);
+      stroke('M-74 -9L64 -49L106 -100M-62 -54L68 -7',shadeColor,12);
+      path('M-89 -63L57 -54L97 -101H117L70 -38H-87Z','#efb67e',shadeColor,4);
+    });
+  }
+
+  function interviewBird(x,y,dir,angle) {
+    const coat='#4b3b6b';
+    at(x,y,()=>{
+      stroke('M-8 -27V0M7 -28V0','#ab5f62',6);
+      path('M-20 -30L-71 -26L-34 -58L-42 -82L0 -66Z',coat);
+      oval(0,-46,34,32,coat);
+      if(dir>0) {
+        path('M13 -55H27L22 -48L30 -34L23 -25L14 -33L18 -48Z','#f59278');
+        stroke('M10 -58L16 -47L23 -52L31 -48','#ffdea0',4);
+      }
+    },dir*.91,.91,angle);
+    const head=officeStamp(-26,-27,69,55,()=>{
+      oval(0,0,23,24,coat);
+      path('M20 -7L39 2L20 7Z','#f3ac6f');
+      oval(8,-7,6,6,'#ffe7b0');oval(10,-7,3,3,coat);
+    });
+    const paper=dir<0&&officeStamp(-6,-2,48,54,()=>{
+      r(-4,0,41,48,'#eed7bd',2,'#674776');
+      for(let i=0;i<3;i++)r(4,10+i*8,24-3*i,4,coat);
+      oval(23,36,6,6,null,'#bd6474',3);
+    });
+    const wing=new Path2D('M0 0Q-7 34 -52 18Q-28 -14 0 0Z');
+    moving.push((ctx,t)=>{
+      // Начальник задаёт вопрос. Соискатель кланяется вместе с резюме.
+      const active=Math.max(0,dir*Math.sin(t*1.65));
+      const nod=active*(.22+.14*Math.sin(t*10));
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(dir*.91,.91);
+      ctx.save();ctx.translate(-5,-54);ctx.rotate(.1+nod);
+      ctx.fillStyle='#79638f';ctx.fill(wing);ctx.restore();
+      ctx.translate(14,-60);ctx.rotate(nod-.06);ctx.translate(7,-17);head(ctx);
+      if(paper){
+        ctx.translate(33,2);ctx.rotate(-.27+.09*Math.sin(t*3)-nod*.56);paper(ctx);
+      }else{
+        ctx.translate(18,3);ctx.rotate(nod*1.3);
+        ctx.fillStyle='#ef965e';ctx.beginPath();
+        ctx.moveTo(0,0);ctx.lineTo(19,0);ctx.lineTo(3,5);ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+
+  function fireworks(){
+    // Короткие дуги на дальнем плане. Ни белых вспышек, ни случайных частиц.
+    const rays=new Path2D();
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9,x=Math.cos(a),y=Math.sin(a),s=i%2?70:97;
+      rays.moveTo((s-19)*x,(s-19)*y);rays.lineTo(s*x,s*y+3);
+    }
+    moving.push((ctx,t)=>{
+      for (let i=0;i<2;i++){
+        const k=(t*.27+.11+i*.32)%1;
+        if(k>.76)continue;
+        const s=.26+.89*(1-(1-k)**3);
+        ctx.save();
+        ctx.translate(i?1124:520,280+84*k*k);
+        ctx.scale(s,s);
+        ctx.rotate(i*.26);
+        ctx.globalAlpha=.95*Math.sin(Math.PI*k/.76);
+        ctx.strokeStyle=i?'#88f4f2':'#ffce87';
+        ctx.lineWidth=7;ctx.stroke(rays);
+        ctx.scale(.51,.51);ctx.rotate(.25);
+        ctx.lineWidth=7;ctx.stroke(rays);
+        ctx.restore();
+      }
+    });
+  }
+
+  // Дальняя полоса полёта движется вместе с городом, за антеннами,
+  // игровыми платформами, огнями и праздничными растяжками.
+  let skyTraffic;
+  function paperwork() {
+    const sheet=officeStamp(-27,-34,54,68,()=>{
+      const line=rainy?'#685982':'#a6687a';
+      path('M-21 -31H10L21 -19V27Q0 21 -20 31Z',rainy?'#e1d3d9':'#ffe0b9',line,3);
+      path('M10 -31L9 -16L21 -19Z','#c28e9a',line,2);
+      stroke('M-14 -8H13M-13 0H5M-13 8H-2',line,3);
+      oval(9,12,7,7,null,'#c86471',3);
+    });
+    const count=rainy?4:3;
+    return (ctx,t)=>{
+      for(let j=0;j<count;j++){
+        const k=(t*(.074+j*.008)+.17+j*.237)%1;
+        const gust=t*2.35+j*8, s=.58+j*.092;
+        const x=rainy?1661-1720*k:1720*k-62;
+        const y=(rainy?184+k*179:343-k*123)+41*Math.sin(gust*.6);
+        ctx.save();ctx.translate(x,y);
+        ctx.rotate((rainy?1:-1)*(.38+.81*Math.sin(gust)+.3*Math.sin(gust*2)));
+        ctx.transform(s,.19*Math.sin(gust),0,s*Math.cos(gust*.93),0,0);
+        ctx.globalAlpha=.76;sheet(ctx);ctx.restore();
+      }
+    };
+  }
+
+  function charterFlight() {
+    // Днём над пляжем буксируют рекламу отпуска, ночью в город
+    // прилетает рейс с горящими бортовыми огнями.
+    const line=moon?'#393869':'#825773';
+    const aircraft=officeStamp(-97,-55,202,105,()=>{
+      if(moon){
+        path('M-85 -42H-70L-41 -11H33Q84 -11 91 5Q83 14 35 14H-49L-72 7Z',line);
+        path('M22 8L-26 -45H-46L-18 6L-56 46H-33L26 11M-55 1L-89 16H-69L-40 6Z',line);
+        stroke('M-69 -20L-60 -10H52L71 -6','#a18cc1',3);
+        for(let x=-42;x<50;x+=10)r(x,-4,5,4,'#ffd7af',2);
+        r(57,-4,11,4,'#ffecb6',2);
+        for(const y of [-26,23])r(-31,y,29,9,line,4);
+      }else{
+        path('M-87 -4L-83 -42Q-66 -49 -55 -13L-11 -15Q-7 -36 21 -33L48 -16H62V18Q39 35 -83 7Z',
+          '#ec805d',line,4);
+        path('M-8 -15Q-4 -35 20 -31L43 -15Z','#a0e2e7',line,4);
+        stroke('M16 -29V-15',line,3);
+        path('M-77 -5H53V8Z M-78 -33H-69L-62 -22H-79Z','#ffdf9a');
+        r(49,-18,20,37,'#ffd583',6,line,4);
+        r(67,-4,21,10,line,5);
+        path('M-2 2H36L-16 31H-47Z','#ffd28b',line,4);
+        stroke('M-86 -4L-57 -6',line,6);
+        oval(30,26,8,8,line);oval(30,26,3,3,'#fce5a4');
+      }
+    });
+    const banner=!moon&&officeStamp(-214,-28,216,57,()=>{
+      stroke('M0 0L-58 -21V22Z',line,3);
+      path('M-58 -23Q-86 -12 -130 -22T-210 -21L-190 1L-210 23Q-172 13 -130 23T-58 21Z','#fceaac',line,3);
+      at(-132,0,()=>pawPrint('#c95d60'),.51);
+      stroke('M-173 -4L-161 -3M-174 4L-161 5M-102 0L-77 2M-102 9H-88','#cd7e66',4);
+    });
+    return (ctx,t)=>{
+      const k=(t*(moon?.058:.052)+(moon?.5:.23))%1;
+      const x=-130+k*2000, y=moon?317-108*k:333+12*Math.sin(t*.83);
+      ctx.save();ctx.translate(x,y);ctx.rotate(moon?-.05:.06*Math.cos(t*.83));
+      ctx.scale(moon?.68:.75,moon?.68:.75);
+      if(moon){
+        ctx.fillStyle='#87e4ff63';ctx.fillRect(-316,-7,246,2);ctx.fillRect(-242,6,175,2);
+        aircraft(ctx);
+        ctx.fillStyle='#ffc49f';ctx.globalAlpha=.55+.45*Math.sin(t*5);
+        ctx.fillRect(-83,-44,8,6);ctx.fillRect(-46,41,9,6);
+      }else{
+        aircraft(ctx);
+        const blade=4+39*Math.abs(Math.sin(t*14));
+        ctx.fillStyle=line;ctx.fillRect(76,-blade,5,2*blade);
+        ctx.translate(-82,0);ctx.rotate(.09*Math.sin(t*2.6));banner(ctx);
+      }
+      ctx.restore();
+    };
+  }
+
+  function pigeonRace() {
+    const plumage='#564173',rim='#ffcc9b';
+    const body=officeStamp(-54,-24,104,50,()=>{
+      path('M-8 -5Q14 -9 19 -16Q38 -24 39 -4Q30 19 9 16L-22 8L-50 13L-37 -2Z',plumage);
+      path('M38 -10L48 -4L37 0Z',rim);
+      oval(32,-10,3,3,rim);
+      stroke('M-41 -1Q-9 4 17 -13',rim,3);
+    });
+    const shoulder=new Path2D('M8 -2Q-8 -31 -34 -21L-29 1Q-16 16 8 -2Z');
+    const tips=new Path2D('M0 -12Q-15 -28 -52 -20L-31 -6L-37 -4Q-25 8 1 11Z');
+    return (ctx,t)=>{
+      for(let j=0;j<3;j++){
+        const phase=t*7.5+j*4, flap=Math.sin(phase), s=.73-j*.12;
+        const x=(t*131+841)%2100-108-j*115+j*26*Math.sin(t*1.41);
+        const y=196+j*38+12*Math.sin(t*2.6+j)+4*Math.cos(phase);
+        ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.rotate(-.07);
+        for(const side of [1,-1]){
+          if(side<0)body(ctx);
+          ctx.save();ctx.translate(5*side,2);
+          ctx.rotate(.9*flap+.29*side);
+          ctx.fillStyle=side>0?plumage:'#795784';ctx.fill(shoulder);
+          ctx.translate(-27,-11);
+          ctx.rotate(.55*Math.sin(phase-.9)-.19);ctx.fill(tips);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    };
+  }
+
   function roof() {
     skyline();
-    if(variant===1)pennants(102,23);
+    if(variant===0){
+      // Бумажная авиапочта оставляет петлю над крышами.
+      skyTraffic=paperwork();
+      at(884,219,()=>{
+        c.setLineDash([12,12]);
+        stroke('M-524 -29C-463 -10 -334 128 -233 56C-136 -21 -256 -42 -245 19Q-239 92 -62 25','#ffefc4b8',5);
+        c.setLineDash([]);
+      },.86);
+      const mail=officeStamp(-106,-35,201,87,()=>{
+        path('M-102 -21L89 -31L-45 47L-53 11Z','#ffe8bd','#a96b7f',4);
+        path('M-53 11L87 -31L-34 25L-45 47Z','#d58e83');
+        stroke('M-34 25L-44 46','#a96b7f',3);
+      });
+      moving.push((ctx,t)=>{
+        ctx.save();ctx.translate(894+19*Math.sin(t*1.4),218+13*Math.cos(t*2.1));
+        ctx.rotate(-.1*Math.sin(t*2.1));ctx.scale(.86,.86);mail(ctx);ctx.restore();
+      });
+    }
+    if(variant===1){
+      skyTraffic=charterFlight();
+      pennants(102,23);
+      holidayCorner();
+    }
     if(variant===2){
       radioTower(217,621,1.08);radioTower(1455,621,.96);
       stroke('M-101 126Q25 323 217 239Q743 440 1455 270Q1579 335 1750 126','#574575',6);
+      interviewBird(457,310,1,.21);
+      interviewBird(1151,327,-1,-.13);
     }
-    if(variant===3)radioTower(1339,651,1.14);
+    if(variant===3){
+      // Даже туча ещё не закончила фразу.
+      skyTraffic=paperwork();
+      at(931,239,()=>{
+        path('M-111 30C-181 28 -168 -48 -105 -44Q-51 -118 16 -62Q88 -82 97 -33C159 -41 177 30 100 30H52L16 65L21 30Z',
+          shade('#b6add1','#716697',-73,100),'#b6b1d1',4);
+        stroke('M-81 -45Q-48 -75 -18 -57','#e4c8d6',4);
+      },.92);
+      moving.push((ctx,t)=>{
+        ctx.fillStyle='#534679';
+        for(let i=0;i<3;i++){
+          const bounce=Math.max(0,Math.sin(t*4.2-i*.94))**4;
+          ctx.beginPath();ctx.arc(888+43*i,231-10*bounce,11,0,Math.PI*2);ctx.fill();
+        }
+      });
+      radioTower(1339,651,1.14);
+    }
     if(variant===4){
+      skyTraffic=pigeonRace();
+      // Клетчатые флаги на опорах стадиона.
+      for(const side of [-1,1])at(800+side*630,351,()=>{
+        stroke('M-15 -19V135','#564574',8);
+        for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+          r(16*i-14,16*j+9*Math.sin(i*.86),17,17,(i+j)%2?'#604876':'#f1cbad');
+        }
+      },-side,1);
       for(const i of [1,-1])at(800-i*635,262,()=>{
         stroke('M0 415V-32M-70 2L0 83L70 2','#403368',12);
         r(-103,-67,206,125,'#655182',8,'#38305d',5);
@@ -1999,7 +3151,11 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
         glow(0,0,206,'#ffedaec7');
       },i,1,i*.21);
     }
-    if(variant===5)stringLights();
+    if(variant===5){
+      skyTraffic=charterFlight();
+      fireworks();
+      stringLights();
+    }
     for(let x=-76;x<1660;x+=163){
       r(x,563,13,71,'#564a80');
       r(x,564,4,69,'#d994a2');
@@ -2043,7 +3199,7 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
   [lobby, desks, kitchen, boardroom, serverRoom, roof][theme]();
   if(theme<2||dusk)ambience('#00000000',moon||rainy?'#ccfcff':'#fff7b4');
   c.restore();
-  return function paintOffice(ctx, t, playerX) {
+  return function paintOffice(ctx, t, playerX, behindRail) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, 1600, 756);
@@ -2054,8 +3210,11 @@ window.drawOffice = function drawOffice(c, theme, index = 0) {
       ctx.scale(1.043, 1.043);
       ctx.drawImage(panorama, 0, 0, 1600, 756);
       outside(ctx, t);
+      skyTraffic?.(ctx,t);
       ctx.restore();
     }
+    if (lobbyInterior) lobbyInterior(ctx,t);
+    behindRail?.();
     ctx.drawImage(c.canvas, 0, 0, 1600, 900);
     for (const animate of moving) animate(ctx, t);
     ctx.restore();

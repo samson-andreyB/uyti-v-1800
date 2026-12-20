@@ -7,6 +7,10 @@
   const reed = p => sin(p) + 0.43 * sin(2 * p) + 0.22 * sin(3 * p);
   const bell = p => sin(p) + 0.25 * sin(2.77 * p) + 0.13 * sin(4.13 * p);
   const slide = (a, b) => t => b + (a - b) * (1 - t) ** 2;
+  // Удар и гибель обычно звучат одновременно. Оставляем запас для обоих
+  // и выравниваем пять вариантов гибели, сохраняя различия материалов шагов.
+  const effectGain = {slam: .53, win: .5, stamp: .7, spring: .76, sneeze: .76, zap: .87};
+  const deathGain = [.62, .79, .63, .74, .81];
 
   function render(name, variant) {
     const data = new Float32Array(rate);
@@ -51,6 +55,11 @@
     function pop(start, volume, pitch) {
       tone(start, 0.115, volume, slide(pitch, pitch * 3), reed);
     }
+    // Восходящая квинта отмечает разрешённое действие и его успех.
+    function confirm(start, volume, pitch = 660) {
+      tone(start, .142, volume, pitch, bell);
+      tone(start + .081, .246, volume * .91, pitch * 1.5, bell);
+    }
 
     switch (name) {
       case 'jump':
@@ -63,8 +72,31 @@
         clack(0.026, 0.074, 330);
         break;
       case 'step':
-        rustle(0, 0.063, 0.102, 280, 2900);
-        tone(0, 0.073, 0.088, slide(203, 86));
+        switch (variant) {
+          case 'carpet':
+            rustle(0, .107, .135, 120, 1240, .012);
+            tone(0, .074, .043, slide(138, 64));
+            break;
+          case 'wood':
+            tone(0, .088, .079, slide(224, 122), reed);
+            tone(.018, .072, .043, 355);
+            clack(0, .061, 480);
+            break;
+          case 'metal':
+            clack(0, .095, 1140);
+            tone(.005, .119, .032, 639, bell);
+            tone(.007, .112, .045, 241);
+            break;
+          case 'roof':
+            rustle(0, .091, .101, 440, 5200);
+            rustle(.034, .068, .059, 930, 7300);
+            tone(0, .076, .065, slide(170, 72));
+            break;
+          default: // Плитка
+            rustle(0, .063, .102, 280, 2900);
+            tone(0, .073, .088, slide(203, 86));
+            clack(.021, .055, 820);
+        }
         break;
       case 'press':
         clack(0, 0.29, 820);
@@ -72,21 +104,20 @@
         tone(0.046, 0.112, 0.21, slide(160, 95));
         break;
       case 'take':
-        pop(0, 0.21, 340);
-        tone(0.046, 0.251, 0.137, 1260, bell);
+        pop(0, .148, 340);
+        confirm(.035, .117, 830);
         break;
       case 'open':
-        clack(0, 0.17);
-        rustle(0.012, 0.41, 0.38, 430, 4800, 0.058);
-        tone(0.028, 0.28, 0.049, slide(447, 642));
-        clack(0.221, 0.24, 317);
-        clack(0.25, 0.17, 824);
+        clack(0, .133);
+        rustle(.012, .36, .239, 430, 4800, .058);
+        clack(.221, .137, 317);
+        if (!variant) confirm(.044, .123, 554);
         break;
       case 'pass':
         // Лифтовый звонок.
         clack(0, 0.12);
-        tone(0, 0.43, 0.2, 825, bell);
-        tone(0.008, 0.34, 0.083, 829);
+        confirm(0, .176, 550);
+        tone(.087, .4, .078, 829);
         break;
       case 'zap':
         rustle(0, 0.176, 0.238, 1200, 8000);
@@ -101,7 +132,20 @@
         clack(0.187, 0.103, 553);
         break;
       case 'alert':
-        for (const t of [0, 0.124]) tone(t, 0.117, 0.214, 740, chip);
+        // Резкий нисходящий сигнал: отличается от подтверждения уже атакой.
+        tone(0, .103, .218, slide(570, 508), chip);
+        tone(.093, .163, .211, slide(403, 309), chip);
+        rustle(0, .068, .099, 980, 5300);
+        break;
+      case 'success':
+        confirm(0, .191);
+        break;
+      case 'sneeze':
+        // В «Зоне тишины» чих разрешает движение по ковру.
+        rustle(0, .31, .315, 1200, 7100, .016);
+        rustle(.054, .49, .24, 390, 3200, .039);
+        tone(.042, .295, .128, slide(382, 148), reed);
+        confirm(0, .133);
         break;
       case 'spring':
         tone(0, 0.417, 0.27, t => 180 + 500 * t + 93 * sin(43 * t), reed);
@@ -180,43 +224,293 @@
       default:
         return null;
     }
+    const gain = name === 'death' ? deathGain[variant] : effectGain[name] ?? 1;
+    if (gain !== 1) for (let i = 0; i < length; i++) data[i] *= gain;
     return data.subarray(0, length);
   }
 
   let context, output, muted = false, volume = 0.68;
   const buffers = new Map(), last = new Map();
+  let roomTone = null, ambience = null, pickup;
+
+  // Секундные заготовки звучат только пока ловушка движется. Скорость,
+  // громкость и панораму меняем у уже играющего источника.
+  function motionBuffer(kind) {
+    if (buffers.has(kind)) return buffers.get(kind);
+    const buffer = context.createBuffer(1, rate, rate);
+    const data = buffer.getChannelData(0);
+    let low = 0, mid = 0, high = 0, energy = 0;
+    for (let i = 0; i < rate; i++) {
+      const t = 2 * PI * i / rate, noise = Math.random() * 2 - 1;
+      low += .054 * (noise - low);
+      mid += .31 * (noise - mid);
+      high += .76 * (noise - high);
+      const air = mid - low, hiss = high - mid;
+      let v;
+      switch (kind) {
+        case 'wheels': {
+          const tick = ((1 + sin(12 * t + .3 * sin(3 * t))) / 2) ** 6;
+          v = low + .32 * air + tick * (.36 * hiss + .24 * sin(241 * t) + .1 * sin(512 * t));
+          break;
+        }
+        case 'motor':
+          v = .66 * air + .2 * sin(156 * t + 2 * sin(4 * t)) + .07 * sin(468 * t);
+          break;
+        case 'paper': {
+          const flap = sin(6 * t + 1.3 * sin(2 * t) + .35 * sin(5 * t));
+          v = .85 * low + (.62 + .24 * flap) * air + .12 * hiss;
+          v += .16 * flap * sin(312 * t + 1.8 * sin(13 * t));
+          break;
+        }
+        case 'buzz':
+          v = .25 * air + .23 * reed(226 * t + 2 * sin(7 * t)) * (1 + .25 * sin(29 * t));
+          break;
+        case 'electric':
+          v = .42 * hiss + .18 * chip(118 * t + .55 * sin(390 * t)) + .12 * sin(474 * t);
+          break;
+        case 'heavy':
+          v = low + .4 * air + .24 * sin(97 * t + .42 * sin(15 * t)) + .14 * sin(194 * t);
+          break;
+        case 'paws': {
+          const phase = (i * 6 / rate) % 1;
+          const step = Math.min(1, phase * 25) * exp(-6 * phase);
+          v = .25 * low + step * (.57 * air + .37 * sin(2 * PI * (42 * phase - 22 * phase ** 2)));
+          break;
+        }
+        case 'bell':
+          v = .16 * air + .22 * bell(805 * t) * (.58 + .42 * sin(11 * t));
+          break;
+        case 'fly':
+          v = .64 * air + low + .15 * sin(605 * t + 5 * sin(3 * t));
+          break;
+        default:
+          v = air;
+      }
+      data[i] = v * Math.min(1, i / 80, (rate - 1 - i) / 80);
+      energy += data[i] ** 2;
+    }
+    const level = kind === 'motor' || kind === 'heavy' ? .076 : .064;
+    const gain = level / Math.sqrt(energy / rate);
+    for (let i = 0; i < rate; i++) data[i] *= gain;
+    buffers.set(kind, buffer);
+    return buffer;
+  }
+
+  function fadeOut(channel) {
+    if (!channel.source) return;
+    const now = context.currentTime;
+    channel.level.gain.setTargetAtTime(0, now, .012);
+    channel.source.stop(now + .075);
+    channel.source = null;
+  }
+
+  function startMotion(path, pan) {
+    const source = context.createBufferSource(), level = context.createGain();
+    const stereo = context.createStereoPanner?.();
+    source.buffer = motionBuffer(path.kind);
+    source.loop = true;
+    level.gain.value = 0;
+    source.connect(level);
+    if (stereo) {
+      stereo.pan.value = pan;
+      level.connect(stereo);
+      stereo.connect(output);
+    } else level.connect(output);
+    Object.assign(path, {source, level, stereo});
+    source.start();
+  }
+
+  function follow(path, player, dt) {
+    const {x, y, hidden} = path.object;
+    const dx = x - player.x, distance = Math.hypot(dx, y - player.y);
+    const speed = dt > 0 ? Math.hypot(x - path.x, y - path.y) / dt : 0;
+    const closing = dt > 0 ? (path.distance - distance) / dt : 0;
+    path.x = x; path.y = y; path.distance = distance;
+    // Отсекаем перестановку реквизита и мелкую дрожь перед стартом.
+    if (hidden || !dt || speed < 80 || speed > 4200 || distance > 790) {
+      fadeOut(path);
+      path.fromX = x; path.fromY = y;
+      return;
+    }
+    if (!path.source && Math.hypot(x - path.fromX, y - path.fromY) < 16) return;
+    const now = context.currentTime;
+    const pan = .87 * Math.tanh(dx / 225);
+    if (!path.source) startMotion(path, pan);
+    const near = 1 - distance / 790;
+    const speedRatio = Math.min(1, speed / 1050);
+    const approach = Math.tanh(closing / 570);
+    const gain = near * (.64 + .36 * speedRatio) * (1 + .24 * approach);
+    path.stereo?.pan.setTargetAtTime(pan, now, .014);
+    path.level.gain.setTargetAtTime(gain * (voice || aside ? .72 : 1), now, .022);
+    path.source.playbackRate.setTargetAtTime(.82 + .25 * speedRatio + .15 * approach, now, .033);
+    if (gain > .22) hushAmbience();
+  }
+
+  // Встроенные MP3 работают и через file://. Декодирование не запускает
+  // воспроизведение, поэтому уход с уровня до загрузки безопасен.
+  const decoded = new Map();
+  function loadSounds(bank) {
+    if (!bank || decoded.has(bank) || !context.decodeAudioData) return;
+    decoded.set(bank, null);
+    const bytes = Uint8Array.from(atob(bank.mp3), c => c.charCodeAt(0));
+    context.decodeAudioData(bytes.buffer).then(buffer => decoded.set(bank, buffer))
+      .catch(() => decoded.delete(bank));
+  }
+
+  function hushAmbience() {
+    if (!ambience) return;
+    ambience.next = Math.max(ambience.next, context.currentTime + 1.2);
+    fadeOut(ambience);
+  }
+
+  const details = {
+    office: ['keys', 'paper', 'mug'],
+    server: ['drive', 'reel'],
+    roof: ['flag', 'pigeon']
+  };
+  // Поправки по максимальной громкости за 400 мс. В тишине фон тише,
+  // с музыкой различимы и негромкие детали вроде воркования.
+  const detailGain = {
+    keys: [.156, .117, .113, .124], paper: [.085, .09], mug: [.19, .18],
+    drive: [.12, .105], reel: [.13, .14, .135],
+    flag: [.104, .098], pigeon: [.125, .155, .14]
+  };
+  function playDetail(a, room) {
+    const buffer = decoded.get(a.bank);
+    const now = context.currentTime;
+    if (!buffer || a.source || voice || aside || now < a.next) return;
+    // В этих комнатах бумага и клавиши сами служат подсказками.
+    const kinds = details[a.place].filter(kind =>
+      !(kind === 'paper' && [7,11,14,24].includes(room)) &&
+      !(kind === 'keys' && [16,19].includes(room)));
+    if (!a.remaining.some(k => kinds.includes(k) && k !== a.last)) a.remaining = kinds;
+    const choices = a.remaining.filter(k => kinds.includes(k) && k !== a.last);
+    const kind = choices[Math.floor(Math.random() * choices.length)];
+    a.remaining = a.remaining.filter(k => k !== kind);
+    a.last = kind;
+    const clips = a.bank[kind];
+    const index = a.previous[kind] === undefined ? Math.floor(Math.random() * clips.length)
+      : (a.previous[kind] + 1 + Math.floor(Math.random() * (clips.length - 1))) % clips.length;
+    a.previous[kind] = index;
+    const [offset, duration] = clips[index];
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(a.level);
+    const gain = detailGain[kind][index] * (1 + musicLevel);
+    a.level.gain.setTargetAtTime(gain, now, .012);
+    source.start(now, offset, duration);
+    a.source = source;
+    source.onended = () => { if (a.source === source) a.source = null; };
+    a.next = now + duration + 5 + Math.random() * 4;
+  }
+
+  // Один замер после всех шагов физики кадра. Новая попытка получает
+  // новые объекты, даже если комната и музыкальная тема не изменились.
+  function updateScene(g) {
+    const a = ambience;
+    if (!a || context.state !== 'running') return;
+    const room = g.index + 1;
+    if (g.movers !== a.movers) {
+      a.paths.forEach(fadeOut);
+      if (a.movers) hushAmbience();
+      a.movers = g.movers;
+      a.paths = g.movers.map(({kind, object}) => ({kind, object}));
+      a.time = g.time;
+    }
+    if (g.dead || g.pass || g.won || room === 8 || room === 23) {
+      a.paths.forEach(fadeOut);
+      hushAmbience();
+      return;
+    }
+    for (const path of a.paths) {
+      if (path.x === undefined || g.time !== a.time) follow(path, g.p, g.time - a.time);
+    }
+    a.time = g.time;
+    playDetail(a, room);
+  }
+
+  function syncAmbience() {
+    if (!output || context.state === 'closed') return;
+    const place = foreground && !muted ? roomTone : null;
+    if ((ambience?.place ?? null) === place) return;
+    if (ambience) {
+      fadeOut(ambience);
+      ambience.paths.forEach(fadeOut);
+      ambience = null;
+    }
+    if (!place) return;
+    const bank = place === 'office' ? window.officeSounds : window.locationSounds;
+    loadSounds(bank);
+    const level = context.createGain();
+    level.gain.value = 0;
+    level.connect(output);
+    ambience = {place, bank, level, next: context.currentTime + 1.5, remaining: [], previous: {}, paths: []};
+  }
   // Обычные аудиоэлементы позволяют играть MP3 и при запуске через file://.
-  let tracks, theme = 'menu', musicLevel = 0, foreground = true, fade;
-  // Порядок прослушивания из «Авторов». В игре грузим только текущую фразу.
-  const catLines = [
-    'cat-309', 'cat-310', 'cat-003', 'cat-004', 'cat-005', 'cat-010', 'cat-011', 'cat-012', 'cat-017',
-    'cat-020', 'cat-022', 'cat-023', 'cat-024', 'cat-030', 'cat-033', 'cat-034', 'cat-036', 'cat-037',
-    'cat-324', 'cat-043', 'cat-047', 'cat-049', 'cat-052', 'cat-054', 'cat-313', 'cat-060', 'cat-062',
-    'cat-064', 'cat-066', 'cat-067', 'cat-069', 'cat-074', 'cat-076', 'cat-078', 'cat-084', 'cat-085',
-    'cat-090', 'cat-325', 'cat-092', 'cat-095', 'cat-098', 'cat-100', 'cat-104', 'cat-111', 'cat-113',
-    'cat-116', 'cat-124', 'cat-125', 'cat-129', 'cat-131', 'cat-133', 'cat-137', 'cat-315', 'cat-317',
-    'cat-318', 'cat-327', 'cat-328', 'cat-151', 'cat-153', 'cat-155', 'cat-161', 'cat-162', 'cat-163',
-    'cat-164', 'cat-175', 'cat-176', 'cat-179', 'cat-182', 'cat-185', 'cat-186', 'cat-190', 'cat-196',
-    'cat-198', 'cat-205', 'cat-331', 'cat-209', 'cat-211', 'cat-212', 'cat-215', 'cat-219', 'cat-223',
-    'cat-228', 'cat-230', 'cat-231', 'cat-233', 'cat-239', 'cat-243', 'cat-244', 'cat-246', 'cat-251',
-    'cat-253', 'cat-332', 'cat-255', 'cat-256', 'cat-260', 'cat-267', 'cat-268', 'cat-269', 'cat-320',
-    'cat-321', 'cat-322', 'cat-279', 'cat-280', 'cat-285', 'cat-290', 'cat-291', 'cat-294', 'cat-301',
-    'cat-323', 'cat-308', 'cat-333',
-    'carpet', 'exit', 'print', 'lawyers', 'salary'
+  const soundtrack = [
+    {file:'just-one-more-task_2', scene:'Меню и финал', title:'17:59 — Just One More Task'},
+    {file:'just-one-more-task_1', scene:'Холл', title:'17:59 — Just One More Task'},
+    {file:'office', scene:'Рабочие места', title:'17:59 — Paper Jam Session'},
+    {file:'kitchen', scene:'Кухня', title:'17:59 — Four Espressos'},
+    {file:'meeting', scene:'Переговорная', title:'Desk Caper Loop'},
+    {file:'server', scene:'Серверная', title:'Insert Coin Mirage'},
+    {file:'roof', scene:'Крыша', title:'Rooftop Token Run'},
+    {file:'hr', scene:'Отдел кадров', title:'Polite Elevator Loop'}
   ];
+  const musicFiles = {
+    menu: soundtrack[0].file,
+    game: soundtrack.slice(1,-1).map(track => track.file),
+    audit: soundtrack[soundtrack.length-1].file
+  };
+  const tracks = new Map();
+  let unlocked = false, theme = musicFiles.menu, musicLevel = 0, foreground = true, fade;
+  function musicTrack(file) {
+    if (!tracks.has(file)) {
+      const track = new Audio('music/' + file + '.mp3');
+      track.loop = true;
+      track.volume = 0;
+      tracks.set(file, track);
+    }
+    return tracks.get(file);
+  }
+  // Все записи, кроме пяти исходных фрагментов в корне, лежат в voice/.
+  const rootLines = new Set(['carpet', 'exit', 'print', 'lawyers', 'salary']);
   const lastLine = new Map();
-  let voice, voiceId, preview = false, pending = [];
+  let voice, voiceId, preview = false, pending = [], aside;
 
   function syncVoice() {
-    if (!voice) return;
-    voice.volume = volume;
-    if (!foreground || !theme || muted) voice.pause();
-    else if (voice.paused) {
-      const current = voice;
+    const current = aside || voice;
+    if (!current) return;
+    hushAmbience();
+    current.volume = volume * (window.voiceLines?.gain?.(aside ? aside.line : voiceId) ?? 1);
+    if (!foreground || (!theme && !aside) || muted) current.pause();
+    else if (current.paused) {
       current.play().catch(error => {
-        if (voice === current && error.name !== 'AbortError') stopVoice();
+        if (error.name === 'AbortError') return;
+        if (aside === current) stopAside();
+        else if (voice === current) stopVoice();
       });
     }
+  }
+  // Ловушки паузы имеют свою реплику. Замороженный диалог комнаты не трогаем.
+  function stopAside() {
+    if (!aside) return;
+    aside.onended = aside.onerror = null;
+    aside.pause();
+    aside = null;
+    syncMusic();
+  }
+  function playAside(id) {
+    stopAside();
+    if (!id || !unlocked || muted) return;
+    if (theme) stopVoice();
+    if (performance.now() - lastLine.get(id) < 10000) return;
+    lastLine.set(id,performance.now());
+    aside = new Audio('voice/' + id + '.mp3');
+    aside.line = id;
+    aside.onended = aside.onerror = stopAside;
+    syncVoice();
+    syncMusic();
   }
   function stopVoice() {
     if (!voice) return;
@@ -236,22 +530,25 @@
     }
     voiceId = pending.shift();
     if (!preview) lastLine.set(voiceId, performance.now());
-    const file = voiceId.startsWith('cat-') ? 'voice/' + voiceId : 'cat-' + voiceId;
+    const file = (rootLines.has(voiceId) ? 'cat-' : 'voice/') + voiceId;
     voice = new Audio(file + '.mp3');
     voice.onended = nextLine;
     voice.onerror = nextLine;
     syncVoice();
   }
   function speak(id) {
-    if (!tracks || !id || muted) return stopVoice();
+    if (!unlocked || !id || muted) return stopVoice();
     if (id === 'preview') {
       preview = true;
-      pending = [...catLines];
+      pending = [...window.voiceLines.ids];
       nextLine();
       syncMusic();
       return;
     }
-    if (id === voiceId || pending.includes(id) || performance.now() - lastLine.get(id) < 10000) return;
+    // Звонок можно повторить вручную сразу после выбора финала.
+    const phone = id === 'cat-333' || id === 'call-reply';
+    if (id === voiceId || pending.includes(id) ||
+        (!phone && performance.now() - lastLine.get(id) < 10000)) return;
     // Галочку можно выбить за 1,47 с. Договариваем «выход справа»
     // и в естественной паузе заменяем устаревший совет реакцией.
     if (id === 'lawyers' && pending.includes('print')) {
@@ -267,41 +564,97 @@
     nextLine();
     syncMusic();
   }
+  // Кадр ждёт только свою запись. Следующая реплика в очереди его не удерживает.
+  function followReaction(line, id) {
+    if (!line) return;
+    let position = 0, stalled = 0;
+    return {
+      progress(dt) {
+        // Браузер выставляет ended раньше, чем отправляет само событие.
+        // Только обработчик nextLine переключает или освобождает запись.
+        if (voice !== line) return;
+        const now = line.currentTime || 0;
+        stalled = now === position ? stalled + dt : 0;
+        position = now;
+        // Если загрузка или воспроизведение зависли, не блокируем переход.
+        // На паузе игра не вызывает progress и время ожидания не расходуется.
+        if (stalled >= 2) return stopVoice();
+        return Math.min(1, now / (line.duration || window.voiceLines?.duration(id) || 1));
+      }
+    };
+  }
+  // В «Авторах» выбираем только запись. Тема комнаты управляет ещё и
+  // фоновыми шумами и голосом, которые от кнопок плеера зависеть не должны.
+  let sample = null;
+  function previewTrack(index, playing) {
+    sample = index == null ? null : {file:soundtrack[index].file, playing};
+    syncMusic();
+  }
+  function musicSelection() {
+    if (!foreground || muted) return null;
+    return sample ? sample.playing && sample.file : musicLevel && theme;
+  }
   function syncMusic() {
-    if (!tracks) return;
-    const next = foreground && !muted && musicLevel ? tracks[theme] : null;
+    if (!unlocked) return;
     cancelAnimationFrame(fade);
-    if (!next) {
-      for (const track of Object.values(tracks)) {
+    const file = musicSelection();
+    if (!file) {
+      for (const track of tracks.values()) {
         track.pause();
         track.volume = 0;
       }
       return;
     }
+    const next = musicTrack(file);
     // Если браузер запретил запуск, повторим при следующем вводе.
     if (next.paused && !next.error) next.play().catch(() => {});
-    const other = next === tracks.menu ? tracks.game : tracks.menu;
-    const from = next.volume, tail = other.volume;
-    const target = volume * musicLevel * (voice ? 0.22 : 0.36);
+    // Быстрая смена отдела или реплика кота могут прервать предыдущий переход.
+    const tails = [];
+    for (const track of tracks.values()) {
+      if (track !== next && !track.paused) tails.push([track, track.volume]);
+    }
+    const from = next.volume;
+    // При нулевой громкости музыки явный запуск действует только до выхода из плеера.
+    const target = volume * (musicLevel || .6) * (voice || aside ? .20 : .36);
+    // Быстро освобождаем место началу фразы. При смене отдела сохраняем
+    // суммарную мощность двух разных треков даже при прерванном переходе.
+    const duration = (voice || aside) && !tails.length && target < from ? 85 : 350;
     const start = performance.now();
     function mix(now) {
-      const t = Math.min(1, Math.max(0, (now - start) / 350));
-      next.volume = from + (target - from) * t;
-      other.volume = tail * (1 - t);
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      next.volume = tails.length ? Math.sqrt(from * from * (1 - t) + target * target * t)
+        : from + (target - from) * t;
+      for (const [track, level] of tails) {
+        track.volume = level * Math.sqrt(1 - t);
+        if (t === 1) track.pause();
+      }
       if (t < 1) fade = requestAnimationFrame(mix);
-      else other.pause();
     }
     fade = requestAnimationFrame(mix);
   }
-  function setTheme(name) {
-    if (theme === name) return;
-    theme = name;
+  function setTheme(name, department = 0) {
+    const file = name === 'game' ? musicFiles.game[department] : musicFiles[name] || null;
+    if (theme === file) return;
+    theme = file;
+    roomTone = name === 'game' ? ['office', 'office', 'office', 'office', 'server', 'roof'][department] : null;
+    syncAmbience();
     if (name === 'menu') {
-      stopVoice();
+      // Звонок шефа встаёт в очередь сразу за последней реакцией на побег.
+      if (voiceId !== 'win-36' || voice.paused) stopVoice();
       lastLine.clear();
     }
     else syncVoice();
     syncMusic();
+    // Проверки бывают короче трёх секунд. Готовим их тему ещё в отделе,
+    // а во время проверки начинаем загружать музыку следующего отдела.
+    if (unlocked && foreground && !muted && musicLevel) {
+      if (name === 'game' && musicFiles.game[department + 1]) musicTrack(musicFiles.audit);
+      if (name === 'audit') musicTrack(musicFiles.game[department]);
+    }
+  }
+  function rewindAudit() {
+    const track = tracks.get(musicFiles.audit);
+    if (track) track.currentTime = 0;
   }
   function setMusicVolume(level) {
     musicLevel = level;
@@ -309,49 +662,71 @@
   }
   function setForeground(active) {
     foreground = active;
+    if (output) output.gain.setTargetAtTime(muted || !active ? 0 : volume, context.currentTime, .006);
+    syncAmbience();
     syncVoice();
     syncMusic();
   }
+  function preloadMenu() {
+    if (window.Audio) musicTrack(musicFiles.menu);
+  }
   function unlock() {
-    if (!tracks && window.Audio) {
-      tracks = {menu: new Audio('636347_1797709829_2.mp3'), game: new Audio('636347_1797709829_1.mp3')};
-      for (const track of Object.values(tracks)) {
-        track.loop = true;
-        track.volume = 0;
+    if (!unlocked && window.Audio) {
+      unlocked = true;
+      if (!muted && musicLevel) {
+        preloadMenu();
+        musicTrack(musicFiles.game[0]);
       }
     }
-    if (tracks?.[theme]?.paused && !muted && musicLevel) syncMusic();
+    const file = musicSelection();
+    if (unlocked && file && musicTrack(file).paused) syncMusic();
     try {
       if (!context) {
         context = new (window.AudioContext || window.webkitAudioContext)();
         output = context.createGain();
-        output.gain.value = muted ? 0 : volume;
+        output.gain.value = muted || !foreground ? 0 : volume;
         output.connect(context.destination);
       }
       if (context.state !== 'running') context.resume().catch(() => {});
+      syncAmbience();
     } catch { /* Игра работает и без доступа к звуку. */ }
   }
 
   function mute(isMuted) {
     muted = isMuted;
-    if (output) output.gain.setTargetAtTime(muted ? 0 : volume, context.currentTime, 0.006);
-    if (muted) stopVoice();
+    if (output) output.gain.setTargetAtTime(muted || !foreground ? 0 : volume, context.currentTime, 0.006);
+    syncAmbience();
+    if (muted) {stopAside();stopVoice();}
     else syncVoice();
     syncMusic();
   }
 
-  function play(name, variation = 0) {
+  function play(name, variation = 0, optional = false) {
     if (name === 'voice') return speak(variation);
-    // У короткой реакции есть смысл лишь пока кот в кадре. Не ставим её в очередь.
+    if (name === 'aside') return playAside(variation);
+    // В момент удара прежняя подсказка уже не актуальна. Ответ звучит сразу.
     if (name === 'reaction') {
-      if (!voice) speak(variation);
-      return;
+      // Общая шутка никогда не обрывает авторскую фразу этой комнаты.
+      if (voiceId === variation || (optional && voice)) return;
+      stopVoice();
+      speak(variation);
+      return followReaction(voice, variation);
     }
-    if (muted || !output || context.state === 'closed') return;
+    if (muted || !foreground || !output || context.state === 'closed') return;
     const now = context.currentTime;
     const interval = name === 'step' ? 0.085 : name === 'type' ? 0.041 : 0.024;
     if (now - last.get(name) < interval) return;
-    const variant = name === 'death' ? Math.abs(variation | 0) % 5 : 0;
+    if (['alert','success','death','pass','take','zap','paper','type','slam'].includes(name)) hushAmbience();
+    let variant = 0;
+    if (name === 'death') variant = Math.abs(variation | 0) % 5;
+    if (name === 'step') variant = variation || 'tile';
+    // У ложного выхода только шум механизма. При совпадении нескольких
+    // событий (пропуск, камера, дверь) предупреждение звучит первым планом.
+    if (name === 'open' && (variation === 'decoy' ||
+        ['alert', 'zap', 'take', 'success'].some(event => now - last.get(event) < .24))) variant = 1;
+    if (pickup && now - last.get('take') < .065 && ['alert', 'zap', 'death'].includes(name)) {
+      pickup.gain.setTargetAtTime(0, now, .012);
+    }
     const key = name + variant;
     let buffer = buffers.get(key);
     if (!buffer) {
@@ -366,14 +741,34 @@
     node.buffer = buffer;
     const spread = name === 'step' || name === 'type' ? 0.21 : 0.047;
     node.playbackRate.value = 1 + spread * (Math.random() - 0.5);
-    node.connect(output);
+    if (name === 'take') {
+      pickup = context.createGain();
+      node.connect(pickup);
+      pickup.connect(output);
+    } else node.connect(output);
     node.start();
   }
   function setVolume(level, silent = level === 0){
     volume = 0.68 * level;
     mute(silent);
   }
-  window.sfx = { unlock, mute, play, setVolume, setTheme, setMusicVolume, setForeground,
-    get speaking() { return !!voice; }
+  window.sfx = { preloadMenu, unlock, mute, play, setVolume, setTheme, setMusicVolume, setForeground, rewindAudit, updateScene,
+    soundtrack, previewTrack,
+    get musicProgress() {
+      const track = tracks.get(sample ? sample.file : theme);
+      return track?.duration ? track.currentTime / track.duration : 0;
+    },
+    get speaking() { return !!(aside || voice); },
+    get comicVoice() { return (aside?.line || voiceId)?.startsWith('menu-'); },
+    get asideRemaining() {
+      if (!aside) return 0;
+      const duration = aside.duration || window.voiceLines?.duration(aside.line) || 0;
+      return Math.max(0, duration - (aside.currentTime || 0));
+    },
+    get mouth() {
+      const current = aside || voice;
+      if (!current || current.paused) return 0;
+      return window.voiceLines?.level(aside ? aside.line : voiceId, current.currentTime) || 0;
+    }
   };
 })();

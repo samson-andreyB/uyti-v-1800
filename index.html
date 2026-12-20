@@ -11,14 +11,68 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#100f20}
 body{display:grid;place-items:center;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:min(100vw,177.777778vh);height:min(56.25vw,100vh);touch-action:none;outline:0}
+main{position:relative;width:min(100vw,177.777778vh);height:min(56.25vw,100vh);container-type:inline-size}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:0}
+#intro{position:absolute;inset:0;color:#fffdf3;font:900 2cqw "Arial Black","Segoe UI",Arial,sans-serif;touch-action:manipulation}
+#intro [role=status]{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:1.5cqw;
+  background:repeating-conic-gradient(#ffffff08 0 7deg,transparent 7deg 20deg),radial-gradient(ellipse at center,#423c84,#141333 75%)}
+#intro [role=status]{font-size:2.4cqw;font-style:italic;letter-spacing:.04em;text-transform:uppercase;
+  text-shadow:0 .25cqw #19182c,0 .4cqw #090922}
+#intro svg{width:9cqw;transform:rotate(-12deg);filter:drop-shadow(.15cqw .35cqw #090922)}
+#intro .hand{transform-origin:40px 42px;animation:spin 1.5s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#intro .hand{animation:none}}
+#entry{position:absolute;top:56%;left:4.5%;width:29%;text-align:center}
+#entry button{position:relative;width:100%;height:6.25cqw;padding:0 0 0 3cqw;border:.32cqw solid #19182c;border-radius:1.1cqw;
+  box-shadow:inset 0 .4cqw #fffbd1,0 .4cqw #e77d23,0 .7cqw #090922,0 .35cqw 0 .55cqw #fffdf3;
+  background:linear-gradient(115deg,transparent 36%,#ffffff38 36% 41%,transparent 41% 43%,#ffffff38 43% 45%,transparent 45%),
+    linear-gradient(#fff69c,#ffda44,#ffac21);color:#19182c;font:inherit;font-size:2.35cqw;
+  text-transform:uppercase;cursor:pointer}
+#entry button::before,#entry button::after{content:"";position:absolute;left:2.1cqw;top:50%;
+  width:2.6cqw;height:3.3cqw;transform:translateY(-50%);background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+#entry button::after{transform:translate(-.21cqw,-50%) scale(.53);background:#fffdf3}
+#entry button:hover{filter:brightness(1.06);transform:translateY(-.14cqw)}
+#entry button:active{transform:translateY(.3cqw)}
+#entry label{display:inline-flex;align-items:center;gap:1.2cqw;margin-top:2.45cqw;padding:.7cqw 1.5cqw;
+  background:linear-gradient(#5b548d,#2b294d);box-shadow:0 .4cqw #090922,inset 0 .18cqw #a29bd4;
+  border:.25cqw solid #19182c;border-radius:1cqw;cursor:pointer;font-size:1.85cqw}
+#entry label:hover{border-color:#ffda44}
+#entry input{appearance:none;cursor:pointer;margin:0;padding:.23cqw;width:5cqw;border:.22cqw solid #090922;
+  border-radius:2cqw;background:#777498}
+#entry input::before{content:"";display:block;width:1.8cqw;height:1.8cqw;border-radius:50%;background:#fffdf3;box-shadow:0 0 0 .16cqw #19182c}
+#entry input:checked{background:#39edac}
+#entry input:checked::before{margin-left:auto}
+#entry :focus-visible{outline:.22cqw solid #ffda44;outline-offset:.95cqw}
 </style>
 </head>
 <body>
-<canvas width="1920" height="1080" aria-label="Уйти в 18:00. Для выбора в меню используйте стрелки и пробел. L — выбор уровня. B — награды. В игре стрелки влево и вправо — бежать, вверх или пробел — прыгать, вниз — присесть.">Для игры нужен браузер с поддержкой холста.</canvas>
+<img id="cover" hidden src="cover.png" alt="">
+<main>
+<canvas inert width="1920" height="1080" aria-label="Уйти в 18:00. Для выбора в меню используйте стрелки и пробел. L — выбор уровня. Плюс и минус — развернуть и свернуть отдел. B — награды. В игре стрелки влево и вправо — бежать, вверх или пробел — прыгать, вниз — присесть.">Для игры нужен браузер с поддержкой холста.</canvas>
+<div id="intro">
+  <div role="status">
+    <svg viewBox="0 0 80 80" aria-hidden="true" fill="#ff5059" stroke="#19182c" stroke-width="4" stroke-linecap="round">
+      <path d="M4 23Q8 -1 31 9Z M76 23Q72 -1 49 9Z M24 63L18 74 M56 63L62 74"/>
+      <circle cx="40" cy="42" r="30"/>
+      <circle cx="40" cy="42" r="24" fill="#fffdf3" stroke-width="2"/>
+      <path d="M40 42V55"/>
+      <path class="hand" d="M40 42V23" stroke="#ea3548" stroke-width="3"/>
+      <circle cx="40" cy="42" r="3" fill="#ffda44" stroke-width="2"/>
+    </svg>
+    Загрузка…
+  </div>
+  <div id="entry" hidden>
+    <button type="button">Продолжить</button>
+    <label>Звук <input type="checkbox" role="switch" aria-keyshortcuts="M"></label>
+  </div>
+</div>
+</main>
 <script src="office.js"></script>
 <script src="hero.js"></script>
 <script src="props.js"></script>
+<script src="voice-levels.js"></script>
+<script src="office-sounds.js"></script>
+<script src="location-sounds.js"></script>
 <script src="sound.js"></script>
 <script src="part1.js"></script>
 <script src="part2.js"></script>
@@ -30,8 +84,11 @@ canvas{display:block;width:min(100vw,177.777778vh);height:min(56.25vw,100vh);tou
 <script src="badges.js"></script>
 <script src="shift.js"></script>
 <script src="audits.js"></script>
+<script src="story.js"></script>
 <script src="menu.js"></script>
+<script src="comics.js"></script>
 <script src="menu-art.js"></script>
+<script src="scene-fx.js"></script>
 <script src="paint.js"></script>
 <script src="main.js"></script>
 </body>

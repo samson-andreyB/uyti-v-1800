@@ -2,7 +2,9 @@
 // Текущая попытка, маршрут смены и повторы живут отдельно от неё.
 window.makeAwards=function(g){
   'use strict';
-  const key='uyti-v-1800.awards.v1';
+  // В тестовой сборке свободный выбор не засчитывает прохождение.
+  const openLevels=window.document?.documentElement?.hasAttribute('data-open-levels')===true;
+  const key=openLevels?'uyti-v-1800.awards.test.v1':'uyti-v-1800.awards.v1';
   let saved={},storage,raw;
   try{
     raw=window.localStorage.getItem(key);
@@ -39,7 +41,7 @@ window.makeAwards=function(g){
     secret('infinity','Бессмертный','Включи бессмертие в настройках.','Загляни в привилегии начальства.'),
     secret('cup','Кофе за счёт фирмы','Выпей кофе на паузе.','Даже на перекуре есть подвох.'),
     secret('replay','Работа над ошибками','Досмотри повтор своей гибели до конца.','У каждой ошибки есть последний кадр.'),
-    secret('chat','Верю на слово','Попроси совета у кота.','После четвёртой ошибки шеф разговорчив.'),
+    secret('chat','Верю на слово','Получи первую подсказку кота в комнате.','После 20 смертей в одной комнате кот пишет записку.'),
     secret('alarm','Уже бегу!','Пройди любую комнату быстрее шести секунд.','Один выход. Шесть секунд.'),
     secret('shield','По трудовому кодексу','Пройди всю смену по порядку без смертей.','Все 36 комнат и ни одной записи в досье.')
   ];
@@ -60,7 +62,8 @@ window.makeAwards=function(g){
   const pending=[];
   let crouchTicks,route,audits;
   const album={groups,has,total,unlock,begin,newAttempt,step,death,pass,audit,found,update,toast:null,
-    firstUnfinished,isOpen,onRoute:()=>route>=0};
+    openLevels,firstUnfinished,isOpen,cleared,onRoute:()=>route>=0,
+    completed:(number,exam=false)=>exam?checks.has(number/6):rooms.has(number)};
   function save(){
     if(!storage){album.persistent=false;return;}
     try{
@@ -103,6 +106,7 @@ window.makeAwards=function(g){
   function isOpen(index,exam=false){
     if(!Number.isInteger(index)||index<0||index>=g.count)return false;
     if(exam&&(!index||index%6))return false;
+    if(openLevels)return true;
     const next=firstUnfinished();
     return !next||index<next.index||index===next.index&&(exam||!next.exam);
   }
@@ -110,7 +114,10 @@ window.makeAwards=function(g){
     route=continuous?index:-1;
     audits=continuous?Math.floor(index/6)-Number(exam):0;
   }
-  function newAttempt(){crouchTicks=0;}
+  function newAttempt(){
+    crouchTicks=0;
+    if(g.advice)unlock('chat');
+  }
   function step(){
     if(g.p.jumped&&jumps<100){
       if(++jumps===100)award('jump');
@@ -161,7 +168,10 @@ window.makeAwards=function(g){
     save();
   }
   function update(dt,menu){
-    album.visible=!['levels','awards','replay'].includes(menu.page)&&!(menu.hit?.age<.6);
+    // Звон награды не должен совпасть с гибелью или перекрыть портрет говорящего кота.
+    album.visible=!['levels','awards','replay','story','credits'].includes(menu.page)&&!menu.hit&&
+      !(menu.page==='won'&&menu.call)&&
+      !(menu.page==='game'&&(g.dead||g.pass||window.sfx?.speaking));
     if(!album.visible)return;
     if(album.toast&&(album.toast.age+=dt)>=2.5)album.toast=null;
     if(!album.toast&&pending.length){

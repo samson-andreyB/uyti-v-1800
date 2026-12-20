@@ -81,10 +81,12 @@ window.makeEggHunt=function(g,found){
     crouch=p.crouch;
     face=p.face;
   }
+  function sceneTime(){
+    return at!==null&&!g.dead&&!g.pass&&g.time-at<5?g.time-at:null;
+  }
   function draw(c,h){
-    if(at===null||g.dead||g.pass)return;
-    const t=g.time-at;
-    if(t>=5)return;
+    const t=sceneTime();
+    if(t===null||egg.id==='popcorn')return;
     c.save();
     c.globalAlpha*=min(1,t*8,(5-t)*3);
     c.beginPath();c.rect(0,96,1600,660);c.clip();
@@ -106,31 +108,103 @@ window.makeEggHunt=function(g,found){
       h.oval(-10,-8,3,2,h.white);
     },size);
   }
+  // Координаты спинки дивана. Сцена заменяет обычную позу шефа, поэтому
+  // голова, ведро и обе лапы уходят вместе при приближении игрока.
+  function drawPopcorn(c,h,seat){
+    const t=sceneTime();
+    if(t===null||egg.id!=='popcorn'||seat.hide>=.82)return false;
+    const {local,shape,oval,line,gradient,white,gold,coral,ink,paw}=h;
+    const mix=(a,b,k)=>a+(b-a)*k;
+    const ease=k=>{const f=clamp(k);return f*f*(3-2*f);};
+    const show=ease(t/.34)*ease((5-t)/.36)*ease(1-seat.hide/.82);
+    if(!show)return false;
+    // Два укуса. Время в секундах от начала текущего движения лапы.
+    const second=t>=2.5;
+    const u=max(0,t-(second?2.5:.25));
+    const phase=(start,end)=>ease((u-start)/(end-start));
+    const reach=phase(0,.44),lift=phase(.55,1.1),back=phase(1.26,1.76);
+    const open=phase(.65,1.03)*(1-phase(1.15,1.32));
+    const bite=phase(1.12,1.31);
+    const chewTime=max(0,u-1.21);
+    const chewing=phase(1.21,1.34)*(1-phase(1.93,2.13));
+    const jaw=sin(chewTime*PI*7);
+    const chew=chewing*(.69+.31*jaw);
+    const swallow=sin(PI*phase(1.98,2.23));
+    const blink=max(seat.blink*(1-show),phase(1.13,1.28)*(1-phase(second?1.77:1.55,1.91)),swallow);
+    const watch=reach*(1-phase(.65,1.09));
+    const look=mix(seat.look,-watch,show*(1-back));
+    const headX=mix(seat.look*12,-8-9*watch+3*chewing*jaw,show);
+    const headY=mix(seat.headY,-117+9*watch-8*open+6*chew-6*swallow+2*sin(5*t),show);
+    const tilt=mix(seat.angle,-.09*watch+.085*open+.07*chewing*jaw,show);
+    const bucketX=mix(-64,-136,show);
+    const bucketY=mix(4,-22+3*sin(t*4)+5*reach*(1-lift),show);
+    const dipX=bucketX+38*show,dipY=bucketY-49*show;
+    const mouthX=headX-30*sin(tilt),mouthY=headY+30*cos(tilt);
+    // Зерно сначала лежит на краю ведра, затем движется вместе с пальцами.
+    // Контакт рассчитывается от челюсти, в том числе при наклоне головы.
+    const foodX=mix(dipX,mouthX,lift);
+    const foodY=mix(dipY,mouthY,lift)-sin(PI*lift)*(second?26:19);
+    const handX=mix(63,mix(55,foodX+18,reach*(1-back)),show);
+    const handY=mix(3,mix(-13,foodY+21,reach*(1-back))+7*sin(PI*back),show);
+    function kernel(x,y,a,s=1){
+      local(x,y,a,()=>{
+        shape('M-7 5Q-16 -4 -6 -6Q-3 -17 5 -9Q15 -10 10 1Q11 10 2 7Q-5 12 -7 5Z',
+          gradient(-11,20,white,'#ffb934'),2.5);
+        shape('M-8 -3Q-6 -6 -4 -4Q-4 -9 2 -9',null,2.1,white);
+        line('#dc8123',2,-3,3,0,0,3,2);
+      },s);
+    }
+    // Туловище и хвост остаются за диваном.
+    c.save();c.beginPath();c.rect(-230,-264,440,264);c.clip();
+    local(51,-19,-.2,()=>h.bossTail(g.clock*4),.62);
+    shape('M-71 6Q-87 -56 -28 -85H22Q80 -72 67 6Z',gradient(-77,80,'#ffb426','#c53908'),5);
+    shape('M-46 -51L-28 -29L-22 -40L-6 -8L5 -25L22 -8L45 -57Z',white,2.5);
+    local(headX,headY,tilt,()=>h.bossFace('watch',look,blink,0,1,g.clock,
+      1-.2*open,show>.12?{open,chew,side:jaw}:null));
+    c.restore();
+    const gripX=bucketX+36*show,gripY=bucketY+15*show;
+    line(ink,34*show,-46,-22,gripX,gripY);
+    line('#ee6b08',26*show,-46,-22,gripX,gripY);
+    local(bucketX,bucketY,-.055,()=>{
+      shape('M-56 -33H56L42 46Q0 54 -42 46Z',gradient(-28,72,'#fffdeb','#f9b979'),4.5);
+      shape('M-52 -27H-34L-28 44H-40Z M-22 -27H-7L-5 47H-16Z M7 -27H22L16 47H5Z M34 -27H52L40 44H28Z',coral);
+      oval(0,7,23,21,gold,3);
+      for(const [x,y] of [[-10,3],[0,-3],[10,3]])oval(x,y,4,4.7,ink);
+      oval(0,12,9,7,ink);
+      oval(0,-34,56,11,'#cc5f1d',4);
+      for(let i=0;i<12;i++){
+        if(i!==5)kernel(-43+17*(i%6),-35-(i<6?13:0)-8*sin(i*.67),i,1.04);
+      }
+      h.box(-58,-36,116,12,6,white,3.5);
+      line('#e49345',2,-52,-28,49,-28);
+    },show);
+    local(gripX,gripY,-.1+.62*show,()=>paw(false,.4));
+    // Вторая лапа тянется поперёк груди, сгибаясь в локте.
+    const elbowX=mix(57,16,reach*(1-back)),elbowY=-7-12*lift*(1-back);
+    const span=Math.hypot(handX-elbowX,handY-elbowY);
+    for(const [col,w] of [[ink,36],['#e35308',28],['#ff9b0a',21]]){
+      c.beginPath();c.moveTo(46,-28);
+      c.quadraticCurveTo(elbowX+6,elbowY+4,elbowX,elbowY);
+      c.quadraticCurveTo((elbowX+handX)/2,(elbowY+handY)/2+7,handX,handY);
+      c.strokeStyle=col;c.lineWidth=w*show;c.stroke();
+    }
+    if(span>32)local(handX,handY,Math.atan2(elbowY-handY,elbowX-handX),()=>{
+      shape('M20 -11L31 -9L27 6Z M34 -10L42 -8L38 2Z','#a9310c');
+      line('#ffe246',2,27,6,36,7);
+    },show*ease((span-32)/18));
+    local(handX,handY,mix(.1,2.48,reach*(1-back)),()=>paw(false,sin(PI*lift)));
+    if(bite<1)kernel(foodX,foodY,-.3-.9*lift,1.35*show*(1-bite)*(second?phase(0,.27):1));
+    if(u>1.22&&u<1.68){
+      const k=(u-1.22)/.46;
+      for(let i=0;i<5;i++){
+        const x=mouthX+(i%2?1:-1)*(8+(47+i*9)*k);
+        const y=mouthY+98*k*k-(i+2)*10*k;
+        oval(x,y,(6-i%2)*show*(1-k),5*show*(1-k),i%2?white:gold,1.8*(1-k));
+      }
+    }
+    return true;
+  }
   const scenes={
-    popcorn(c,h,t){
-      const {local,shape,oval,line,gradient,white,gold,coral}=h;
-      function kernel(x,y,a,s=1){
-        local(x,y,a,()=>{
-          shape('M-7 5Q-16 -4 -6 -6Q-3 -17 5 -9Q15 -10 10 1Q11 10 2 7Q-5 12 -7 5Z',
-            gradient(-11,20,white,'#ffb934'),2.3);
-          line('#ed9636',2,-3,3,0,0,3,2);
-        },s);
-      }
-      local(367,490+3*sin(t*5),-.21+.09*sin(t*6),()=>{
-        shape('M-41 -27H41L30 44H-30Z',gradient(-28,72,'#fffdeb','#f9b979'),4);
-        shape('M-37 -25H-27L-20 41H-28Z M-18 -25H-6L-5 41H-14Z M6 -25H18L14 41H5Z M27 -25H37L28 41H20Z',coral);
-        oval(0,7,21,19,gold,3);
-        for(const [x,y] of [[-8,3],[0,-3],[8,3]])oval(x,y,3.3,4.2,h.ink);
-        oval(0,12,8,6,h.ink);
-        for(let i=0;i<12;i++)kernel(-29+12*(i%6),-27-(i<6?11:0)-6*sin(i*.7),i,.85);
-        h.box(-43,-31,86,10,5,white,3);
-      },pop(t));
-      for(let i=0;i<2;i++){
-        const k=(t*.95+i*.5)%1;
-        kernel(362+77*k,442+72*k-147*sin(k*PI),k*8,min(1,6*k,9*(1-k)));
-      }
-      if(sin(t*PI*3.8)>.25)h.shine(446,516,13,gold);
-    },
     encore(c,h,t){
       const {local,shape,box,gradient,gold,white,coral}=h;
       local(790,370,-.035,()=>{
@@ -381,5 +455,5 @@ window.makeEggHunt=function(g,found){
     }
   };
   reset();
-  return {reset,step,draw};
+  return {reset,step,draw,drawPopcorn};
 };

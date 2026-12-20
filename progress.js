@@ -1,7 +1,7 @@
 // Смена хранится отдельно от постоянной коллекции наград и открытых уровней.
 window.makeProgress=function(g,m,ui,prepareAudit){
   'use strict';
-  const key='uyti-v-1800.shift.v1';
+  const key=g.awards.openLevels?'uyti-v-1800.shift.test.v1':'uyti-v-1800.shift.v1';
   let storage,raw,state;
   try{
     raw=window.localStorage.getItem(key);
@@ -44,10 +44,15 @@ window.makeProgress=function(g,m,ui,prepareAudit){
     if(state.started===true){
       m.started=true;
       const index=state.index,exam=state.exam===true;
-      const won=state.won===true&&index===g.count-1&&!next;
+      const won=state.won===true&&index===g.count-1&&
+        (!next||g.awards.openLevels&&g.awards.completed(g.count));
+      if(won&&(['home','solo'].includes(state.ending)||state.ending==='cinema'&&g.awards.has('basket')))
+        m.ending=state.ending;
       const tries=exam?0:count(state.tries);
+      // В старом reasonHint хранились готовые решения. До новой ошибки
+      // в такой смене кот покажет общую загадку комнаты.
       g.resumeShift({index,exam,won,tries,continuous:state.continuous===true,
-        advice:tries>=4&&state.advice===true,reason:text(state.reason),reasonHint:text(state.reasonHint)});
+        reason:text(state.reason),reasonHint:text(state.clue)});
       if(exam)prepareAudit(count(state.errors));
     }
   }
@@ -69,10 +74,10 @@ window.makeProgress=function(g,m,ui,prepareAudit){
       // Закрытие старой вкладки не должно перезаписать более свежую смену.
       if(storage.getItem(key)!==raw){m.persistent=false;return;}
       const value=JSON.stringify({settings:{volume,music,muted,shake,timer},
-        started,pranks,calls,stamps,index,exam,won,continuous:g.awards.onRoute(),
+        started,pranks,calls,stamps,index,exam,won,ending:won?m.ending:'',continuous:g.awards.onRoute(),
         total,deaths,best,streak,history,errors:exam?m.audit?.errors||0:0,
-        tries:retry?g.tries:0,advice:retry&&g.advice,
-        reason:retry?g.reason:'',reasonHint:retry?g.reasonHint:''});
+        tries:retry?g.tries:0,
+        reason:retry?g.reason:'',clue:retry?g.reasonHint:''});
       if(value!==raw)storage.setItem(key,value);
       raw=value;
       m.persistent=true;

@@ -1,9 +1,14 @@
-window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,say,burst,sound,height,card,pad,mat,flag,beam,floor,grounded,hide,reveal,low,gateHit}) {
+window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,say,burst,sound,height,card,pad,mat,flag,beam,floor,grounded,hide,reveal,low,gateHit,skim,moving}) {
   const {sin,cos,abs,min,max,PI}=Math;
   const prop=(x,h,draw,label='',front=false)=>add('prop',x,h,label,{draw,front});
-  const hit=(o,w,h)=>near(o,w) && p.y>o.y-h && p.y-(p.crouch?59:107)<o.y;
+  const hit=(o,w,h)=>{
+    skim(o,w,o.y-h,o.y);
+    return near(o,w) && p.y>o.y-h && p.y-(p.crouch?59:107)<o.y;
+  };
   function thud(o){
     g.flash=.14; sound('slam'); burst(o.x,o.y,22,'dust');
+    if(o.type==='window'||o.type==='lift')o.brokenAt=g.clock;
+    g.debris(o.x,o.y,o.type==='window'?'glass':o.type==='card'?'paper':'metal');
   }
   // След остаётся за движущимся предметом. Фаза зависит от игровых часов, в том числе в повторе.
   function trail(line,t,x,y,side,color,spacing=14){
@@ -19,6 +24,7 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
     const dir=Math.sign(end-x);
     const warning=.12;
     const turn=add('gate',x);
+    moving('wheels',turn);
     const wheels=prop(x,0,(c,o,t,{local,oval,line,light,ink,white,coral,gold})=>{
       for(const dx of [28,69])local(dx,-8,(o.x-x)/10,()=>{
         oval(0,0,12,12,ink);oval(0,0,8,8,'#67658c');
@@ -51,7 +57,7 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
 
   // У премии крылья. У налога зубы.
   function bonus(x,h,label){
-    return prop(x,h,(c,o,t,{local,oval,shape,shine,txt,tag,line,contact,light,gradient,sheen,ink,gold,white,coral,skull})=>{
+    const coin=prop(x,h,(c,o,t,{local,oval,shape,shine,txt,tag,line,contact,light,gradient,sheen,ink,gold,white,coral,skull})=>{
       const bob=sin(t*4), y=-71+5*bob, color=o.active?coral:gold;
       contact(0,-4,36+3*bob,7);
       light(0,-8,72,17,color,.3);
@@ -81,9 +87,11 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
       }
       tag(o.label,0,-144,color);
     },label);
+    coin.reaction='bonus';
+    return coin;
   }
   function camera(x,h){
-    return prop(x,h,(c,o,t,{box,oval,line,shape,local,tag,shine,light,gradient,contact,ink,gold,coral,white,mint,dark})=>{
+    const cam=prop(x,h,(c,o,t,{box,oval,line,shape,local,tag,shine,light,gradient,contact,ink,gold,coral,white,mint,dark})=>{
       const fill=o.ok?mint:o.active?coral:gold;
       const pulse=.5+.5*sin(t*(o.active?11:3));
       if(g.index===5){
@@ -143,6 +151,8 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         box(-72,-193,144*o.timer,7,4,coral);
       }
     },'ФОТО');
+    cam.reaction='photo';
+    return cam;
   }
   function pig(c,o,t,{line,oval,local,shape,box,tag,contact,gradient,light,white,coral,ink,gold}){
     const rush=o.x>913&&!o.stopped;
@@ -194,49 +204,57 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
 
   return [
     // Холл
-    ['Проходная','Я бы обменял премию на пропуск. Под столом.',()=>{
+    ['Проходная','С каких пор у нас премию выдают раньше пропуска?',()=>{
       const coin=bonus(318,0,'ПРЕМИЯ'), a=card(594,1,'ПРОПУСК'), cam=camera(858,1);
       const turn=rollingGate(1180,807), d=door();
+      moving('motor',cam);
       shelf(363,922,1);
       const focus=.1;
-      let t=0,rolling=false;
+      let t=0,rolling=false,warned=false;
       return ()=>{
-        if(on(coin,61)) return kill('Премия за выслугу лет. За полсекунды стажа её лучше перепрыгнуть.',coin,'zap','cat-291','Перепрыгни монету и приземлись на тумбу.');
+        if(on(coin,61)) return kill('Премия за выслугу лет. Крылья у монеты, а лететь тебе. Странно, да?',coin,'zap','cat-291');
+        // Пока герой летит к тумбе, у кота есть время договорить до вспышки.
+        if(!g.advice&&!warned&&!a.active&&!p.ground&&p.dir>0&&zone(208,365)){
+          sound('voice','cat-003');warned=true;
+        }
         if(use(a)){
           unlock(); cam.active=cam.beam=true; cam.label='УЛЫБКУ!'; sound('alert');
-          say('С тумбы не сходи!',2.8,'cat-003');
+          say('У камеры слепое пятно. Там я сплю после обеда.',2.8,warned?null:'cat-003');
         }
         if(a.active){
           t+=dt;
           cam.timer=max(0,1-t/focus);
           cam.x=max(532,858-680*max(0,t-focus));
+          if(!rolling)g.graze(cam,max(cam.x-143-p.x,p.x-cam.x-47,p.y-floor+92));
           if(zone(cam.x-143,cam.x+47) && p.y<floor-92){
             cam.flash=true;
-            return kill('Вспышка огненная! Под тумбой тень. ↓ + прыжок.',cam,'zap','cat-004');
+            return kill('Вспышка огненная! А кто сказал, что с полки прыгают только вверх?',cam,'zap','cat-004');
           }
           if(p.x>841)rolling=true;
           if(rolling)turn.roll();
         }
-        if(gateHit(turn)) return kill('Турникет пошёл на повышение. Проходи пониже.',turn,'slam','cat-005');
-        if(on(d) && !a.active) say('Тут нужен пропуск. Он на тумбе.');
+        if(gateHit(turn)) return kill('Турникет пошёл на повышение. Котята тут проходят в полный рост. А ты?',turn,'slam','cat-005');
+        if(on(d) && !a.active) say('У двери память на лица. Особенно на пластиковые.');
       };
     }],
-    ['Близнецы','Аванс платят до приёма в штат. Гостям не положено.',()=>{
+    ['Близнецы','У нас два пропуска. Аванс почему-то только один.',()=>{
       const d=door(125), guest=card(521,1,'ГОСТЬ'), coin=bonus(901,1,'АВАНС');
       const staff=card(1321,2,'ШТАТ'), tax=prop(904,1,pig);
+      moving('wheels',tax);
+      moving('paper',guest);
       hide(tax); start(272);
       shelf(367,667,1); shelf(774,1055,1); shelf(1080,1486,2);
       let t=0;
       return ()=>{
         if(on(guest,61)){
-          if(staff.active) return kill('На выходе ты опять гость. Карта спрыгнула!',guest,'zap');
-          return kill('Гостевой пропуск на выход в окно.',guest,'paper');
+          if(staff.active) return kill('На выходе ты опять гость. Кто это слез с тумбы и путается под ногами?',guest,'zap','death-02-01');
+          return kill('Гостевой пропуск на выход в окно. Ты сюда чай пить пришёл или за авансом?',guest,'paper','death-02-02');
         }
         if(use(coin,68)){hide(coin);sound('take');sound('voice','cat-010');}
         if(use(staff)){
-          if(!coin.active) return kill('Без аванса в штат? Бесплатно работать вредно.',staff,'alert','cat-011','Возьми «Аванс» до карточки «Штат».');
+          if(!coin.active) return kill('Без аванса в штат? Аванс потому так и зовут, что платят его…',staff,'alert','cat-011');
           unlock(); reveal(tax); sound('alert');
-          say('Беги обратно по тумбам!',2.8,'cat-012');
+          say('Налоговая уже здесь. Пока обнюхивает верхние полки.',2.8,'cat-012');
         }
         if(staff.active){
           t+=dt;
@@ -246,13 +264,14 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           tax.y=min(floor,height(1)+2900*max(0,t-.77)**2);
           if(tax.y===floor && !tax.stopped){tax.stopped=true;thud(tax);}
           if(near(tax,109) && p.y<tax.y+28)
-            return kill('Налоговая сожрала верхнюю часть зарплаты. Сразу спускайся под полку.',tax);
+            return kill('Налоговая сожрала верхнюю часть зарплаты. Под полкой ещё есть лазейка. Пока свинья наверху.',tax,'slam','death-02-03');
         }
-        if(on(d) && !staff.active) say('Дверь только для штатных.');
+        if(on(d) && !staff.active) say('Гостям у нас рады. Вот и не отпускают.');
       };
     }],
-    ['Добро пожаловать','Ковёр помнит, с какой стороны ты пришёл.',()=>{
+    ['Добро пожаловать','Три встречи с ковром. На второй он будет сыт.',()=>{
       const a=pad(1250,1,'ПУСК'), b=pad(327,1,'ЗАМОК'), trap=mat(795,145,'ПРИВЕТ');
+      moving('paper',trap);
       shelf(173,475,1); shelf(1111,1383,1);
       const sensor=beam(795,297); sensor.y-=69; hide(sensor);
       const sign=prop(795,2,(c,o,t,{box,oval,line,local,shape,tag,light,gradient,ink,white,gold,coral,dark})=>{
@@ -297,16 +316,15 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
       const warning=.26;
       let dash=0;
       return ()=>{
-        if(!a.active && on(b)){hide(b);reveal(lock);return kill('Заперся изнутри. Хорошо, что это не туалет.',b,'alert',null,'Сначала нажми «Пуск» справа.');}
+        if(!a.active && on(b)){hide(b);reveal(lock);return kill('Заперся изнутри. Запереть успеешь. А что тут ещё не запущено?',b,'alert','death-03-01');}
         if(!a.active && on(trap,81))
-          return kill('Ковёр-самоед. Обожает кеды с начинкой.',trap,'paper','cat-017','Перепрыгни ковёр по пути к «Пуску».');
+          return kill('Ковёр-самоед. Кеды он ест. А вот их тенью давится.',trap,'paper','cat-017');
         if(use(a)){
           trap.safe=true; trap.w=303; trap.label='НОГИ ВЫТИРАТЬ';
-          reveal(sensor); reveal(sign); sound('zap'); say('Правильный прыжок стоит повторить. К «Замку»!');
+          reveal(sensor); reveal(sign); sound('zap'); say('Теперь ковёр сыт. А сушилка охотится за ушами.');
         }
-        b.lit=g.advice && a.active;
         if(a.active && !b.active && near(trap,154) && !p.crouch)
-          return kill('Сушилка для ног. Зачем ты сушил всё остальное?',sensor,'zap',null,'Пройди под сушилкой в приседе.');
+          return kill('Сушилка для ног. Я там прохожу, только усы по ворсу шуршат.',sensor,'zap','death-03-02');
         if(a.active && use(b)){
           unlock();hide(sensor);hide(sign);
           trap.w=145;trap.label='БЕЗОПАСНО';
@@ -321,12 +339,13 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
               trap.live=true;trap.safe=false;trap.label='ОБЕД'; sound('spring');
             }
           }
+          skim(trap,81,floor-39);
           if(near(trap,81) && p.y>floor-39)
-            return kill('У ковра второй обед. Прыгай навстречу, когда покажутся зубы.',trap,'paper','cat-020');
+            return kill('У ковра второй обед. Сперва дрожит. Потом сам лезет под ноги.',trap,'paper','cat-020');
         }
       };
     }],
-    ['Запасной выход','У каждой двери два хода. Обратный тоже считается.',()=>{
+    ['Запасной выход','Как зовут выход, если смотреть с другой стороны?',()=>{
       const d=door(107), f=add('door',755,0,'ВЫХОД',{active:true});
       start(277); d.label='ВХОД';
       const a=pad(1353,2,'ЗАПАС'), b=pad(682,0,'НА СЕБЯ');hide(b);
@@ -365,39 +384,41 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           shape('M12 -26L-13 0L12 26',null,7,coral);
         });
       });hide(bite);
+      moving('paws',f);
+      moving('wheels',bite,d);
       const warning=.13, arrival=1.05;
       let sprint=0, slide=0;
       return ()=>{
-        if(!a.active && on(f,62)) {f.bite=true;return kill('Дверь сыта. Пришлите следующего!',f,'slam','cat-022','Перепрыгни зелёную дверь.');}
+        if(!a.active && on(f,62)) {f.bite=true;return kill('Дверь сыта. А в воздухе зелёная дверь добычу не чует.',f,'slam','cat-022');}
         if(use(a)){
           f.bite=true; f.label='ДОГОНЮ'; reveal(feet); d.label='ЗАПАС';
-          sound('alert'); say('Беги влево!',2.8,'cat-023');
+          sound('alert'); say('У двери выросли ноги. Хорошо, что не крылья.',2.8,'cat-023');
         }
         if(!a.active)return;
         if(!f.hidden){
           sprint+=dt;
           f.x=feet.x=755+max(0,sprint-.66)*1050;
           f.y=floor-28-11*abs(cos(22*sprint));
-          if(hit(f,105,193))return kill('Выход тоже хочет уйти. Уступи ему дорогу!',f,'slam','cat-024');
-          if(f.x>1710){hide(f);hide(feet);reveal(b); sound('press');}
+          if(hit(f,105,193))return kill('Выход тоже хочет уйти. С галёрки такие забеги смотреть безопаснее.',f,'slam','cat-024');
+          if(f.x>1710){hide(f);hide(feet);reveal(b); sound('success');}
         }
         if(use(b,68)){
-          d.label='ТЯНУТЬ'; reveal(bite);sound('alert');say('Смотри под ноги. Одна дверь уже вернулась!');
+          d.label='ТЯНУТЬ'; reveal(bite);sound('alert');say('Доставка до двери? Нет, доставка двери до тебя.');
         }
         if(!b.active)return;
         slide+=dt;
         bite.waiting=slide<warning;
         bite.x=bite.waiting?1510+sin(slide*50)*7:1510-(slide-warning)*1240;
-        if(hit(bite,80,62))return kill('На выходе прищемило пятки. Прыгни на месте, дверь сама приедет.',bite);
+        if(hit(bite,80,62))return kill('На выходе прищемило пятки. Одной двери нужен ты. Другой хватит и пяток.',bite,'slam','death-04-01');
         if(bite.x<-125)hide(bite);
         if(d.active)return;
         d.x=107+575*min(1,(slide/arrival)**2);
         if(hit(d,86,203) && p.x<601)
-          return kill('Тянул дверь на себя. Зачем пошёл навстречу?',d);
+          return kill('Тянул дверь на себя. «На себя» — это кто к кому в гости идёт?',d,'slam','death-04-02');
         if(slide>=arrival){d.label='ВЫХОД';unlock();}
       };
     }],
-    ['Вызов лифта','Пружина возвращает всё. Даже ударную волну.',()=>{
+    ['Вызов лифта','Лифт у нас ходит только вниз. А что ходит вверх?',()=>{
       const a=pad(1295,0,'ВЫЗОВ'), d=door(260,2);
       shelf(78,567,2);
       const lift=add('lift',1295,0,'ЛИФТ',{hidden:true});
@@ -428,7 +449,7 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         if(o.ready && !o.launched)local(0,-160+6*sin(6*t),0,()=>shape('M-18 17H18V-8H36L0 -47L-36 -8H-18Z',mint,4));
       },'ЭТАЖ 0');
       prop(1000,0,(c,o,t,{box,tag,ink,gold})=>{
-        box(-64,-14,128,14,4,gold,3);tag(g.advice?'СТОЙ':'ЭТАЖ 1',0,-45,gold);
+        box(-64,-14,128,14,4,gold,3);tag('ЭТАЖ 1',0,-45,gold);
       });
       const wave=prop(1200,0,(c,o,t,{local,shape,line,shine,light,gradient,coral,white,gold})=>{
         // Высота молний повторяет опасную зону каждого разряда.
@@ -451,26 +472,29 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         });
         line(white,4,8,-4,98,-4);
       });hide(wave);
+      moving('heavy',lift);
+      moving('electric',wave);
       let t=0,rebound=0;
       return ()=>{
         if(!spring.ready && on(spring,76)){
           spring.label='ЭТАЖ −1';
-          return kill('Нулевой этаж оказался уровнем твоего допуска.',spring,'zap');
+          return kill('Нулевой этаж оказался уровнем твоего допуска. Пружина спит. От грохота лифта обычно просыпается.',spring,'zap','death-05-01');
         }
-        if(use(a)){reveal(lift);sound('alert');say('Жди на кнопке. Ноги подбери для удобства.',2.8,'cat-030');}
+        if(use(a)){reveal(lift);sound('alert');say('Лифт всегда приходит точно на кнопку. Всей кабиной.',2.8,'cat-030');}
         if(!a.active)return;
         t+=dt;
         if(!lift.active){
           // Разворот на краю кнопки. Прыжок на бегу, как только вышел из-под кабины.
           lift.y=min(floor,128+1680*t*t);
-          if(hit(lift,139,356))return kill('Лифт доставил тебя на этаж ниже. Целиком.',lift,'slam',null,'Коснись края кнопки «Вызов» и сразу беги влево.');
+          if(hit(lift,139,356))return kill('Лифт доставил тебя на этаж ниже. Я зову лифт кончиком хвоста. И тот еле успеваю убрать.',lift,'slam','death-05-02');
           if(lift.y===floor){thud(lift);lift.active=true;reveal(wave);}
         }
         if(lift.active && !spring.ready){
           if(!rebound){
             wave.x-=dt*840;
+            skim(wave,65,floor-61,Infinity,wave.x+55);
             if(abs(p.x-wave.x-55)<65 && p.y>floor-61)
-              return kill('Ударная волна. Кабина села без амортизаторов.',wave,'zap');
+              return kill('Ударная волна. Как лифт грохнет, пол так и кусает за пятки.',wave,'zap','death-05-03');
             if(wave.x<=699){
               rebound=dt;hide(wave);spring.active=true;sound('alert');
             }
@@ -482,22 +506,23 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
               reveal(wave);sound('zap');
             }
             wave.x+=dt*920;
+            skim(wave,65,floor-160,wave.y,wave.x-55);
             if(abs(p.x-wave.x+55)<65 && p.y>floor-160 && p.y-(p.crouch?59:107)<wave.y)
-              return kill('Обратный разряд! Вторая волна выше первой.',wave,'zap','cat-033');
+              return kill('Обратный разряд! Туда за пятками, обратно за ушами.',wave,'zap','cat-033');
             if(wave.x>1500){
-              hide(wave);spring.active=false;spring.ready=true;spring.label='ПОДЪЁМ';sound('take');
+              hide(wave);spring.active=false;spring.ready=true;spring.label='ПОДЪЁМ';sound('success');
             }
           }
         }
         if(spring.ready && on(spring,65)){
           spring.launched=true; sound('spring'); unlock();
           p.ground=false;p.vy=-1150;burst(spring.x,floor-50,16);
-          say('Лети влево.',2.8,'cat-034');
+          say('Вот и мой этаж. Узнаёшь дверь?',2.8,'cat-034');
         }
         if(p.y<floor-150)spring.launched=false;
       };
     }],
-    ['Досмотр','Проходная та же. Вот только режим досмотра сменился.',()=>{
+    ['Досмотр','По пути туда считают уши. На обратном пути — лапы.',()=>{
       const a=card(1336,1), turn=rollingGate(718,1192); door(130);
       start(274); shelf(1166,1510,1);
       const cam=camera(992,1), matPhoto=mat(992,238,'ФОТОЗОНА');
@@ -506,7 +531,7 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
       let t=0,rolling=false;
       return ()=>{
         if(!a.active && near(turn,77) && !p.crouch)
-          return kill('На досмотре заметили лишнюю голову.',turn,'slam','cat-036');
+          return kill('На досмотре заметили лишнюю голову. Мышь прошла без досмотра. Её за планкой не видно.',turn,'slam','cat-036');
         if(p.x>photoStart && !cam.ok){
           if(t===0){sound('alert');cam.active=true;cam.label='СНИМАЮ';}
           t+=dt;
@@ -514,12 +539,12 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           if(t>=exposure){
             cam.flash=true;
             if(!on(matPhoto,122)||p.crouch||p.dir)
-              return kill('Фото смазано. В кадре нужны уши и покой.',cam,'zap','cat-037');
-            burst(cam.x,cam.y-65);sound('type');cam.label='ГОТОВО';cam.ok=true;
-            reveal(a);matPhoto.safe=true;say('Пропуск справа! Возвращайся как пришёл.',2.8,'cat-215');
+              return kill('Фото смазано. Лучше всех вышел торшер. Стоит как вкопанный.',cam,'zap','cat-037');
+            burst(cam.x,cam.y-65);sound('success');cam.label='ГОТОВО';cam.ok=true;
+            reveal(a);matPhoto.safe=true;say('На снимке уши есть. Теперь им подавай отпечатки лап.',2.8,'cat-215');
           }
         }
-        if(t && !cam.ok && p.x<=photoStart) return kill('Сбежал со съёмки. Теперь у нас только фоторобот.',cam,'alert',null,'Стой в фотозоне до вспышки.');
+        if(t && !cam.ok && p.x<=photoStart) return kill('Сбежал со съёмки. И кого я теперь до вспышки уговариваю улыбаться?',cam,'alert','death-06-01');
         if(cam.ok && (t+=dt)>exposure+.28)cam.flash=false;
         if(use(a)){unlock();reveal(scan);sound('zap');}
         if(a.active){
@@ -527,12 +552,12 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           if(rolling)turn.roll();
           scan.x=turn.x;
           if(near(turn,78) && p.y>floor-94)
-            return kill('Отпечатки пяток сняты вместе с пятками. На обратном пути прыгай!',turn,'zap');
+            return kill('Отпечатки пяток сняты вместе с пятками. Досмотр с пристрастием. Даже пол теперь сканируют.',turn,'zap','death-06-02');
         }
       };
     }],
     // Рабочие места
-    ['Очередь печати','Кто-то включил двустороннюю печать.',()=>{
+    ['Очередь печати','Листов два. А свист бумаги я слышал трижды.',()=>{
       const a=pad(1260,0,'ПЕЧАТЬ'), printer=add('printer',323,1), d=door(1483);
       shelf(162,738,1);
       const real=card(527,1,'ОРИГИНАЛ'), copy=card(651,0,'ЛИСТ');
@@ -554,15 +579,16 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         });
       }));
       for(const o of [real,copy,...pages])hide(o);
+      moving('paper',...pages);
       let t=0;
       return ()=>{
         if(real.active){
-          if(on(a,63))kill('Повторная печать. Этого сотрудника уже прошили.',a,'paper',null,'Перепрыгни кнопку «Ещё?».');
+          if(on(a,63))kill('Повторная печать. Кнопка «Ещё?» принимает заказы даже от ботинок.',a,'paper','death-07-01');
           return;
         }
         if(use(a)){
           printer.active=true; printer.label='ЛИСТ 1'; sound('paper');reveal(pages[0]);
-          say('Принимай первый! Только не мни.',2.8,'cat-043');
+          say('Первый лист — портрет. Второй — следы лап.',2.8,'cat-043');
         }
         if(!a.active)return;
         if(!printer.ready){
@@ -583,28 +609,29 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
               o.y=floor-(i?7:75)-max(0,1-life*3)*(i?168:98);
             }
             if(hit(o,68,39)){
-              const reason=['Уши попали в лоток ручной подачи.','Подшили ботинки ко второму экземпляру.',
-                'Получил с обратной стороны. Лист летит на уровне глаз.'][i];
-              return kill(reason,o,'paper');
+              const reason=['Уши попали в лоток ручной подачи. Будь я на ус повыше, и мне бы уши подровняло.',
+                'Подшили ботинки ко второму экземпляру. Второй лист стелется ковриком. Коврики помнишь?',
+                'Получил с обратной стороны. На обороте опять портрет. Уши в кадр не влезли.'][i];
+              return kill(reason,o,'paper',['death-07-02','death-07-03','death-07-04'][i]);
             }
             if(o.x>1680 || o.x<-100){hide(o);o.spent=true;}
           }
           if(pages[2].spent){
             printer.active=false; printer.ready=true;printer.label='ГОТОВО';
-            reveal(real);reveal(copy);sound('take');say('Забери лист. Прямо на полу, ближе к тебе!',2.8,'cat-047');
+            reveal(real);reveal(copy);sound('success');say('Оригинал далеко от принтера не уходит.',2.8,'cat-047');
           }
         }
         if(on(copy,60)){
           copy.label='КОПИЯ';burst(copy.x,copy.y-60,18,'red');
-          return kill('На полу копия. С ней и ты расходный материал.',copy,'paper',null,'Оригинал лежит на тумбе.');
+          return kill('На полу копия. Настоящие документы я с пола не подбираю.',copy,'paper','death-07-05');
         }
         if(use(real)){
           unlock();a.active=false;a.red=true;a.label='ЕЩЁ?';hide(copy);
-          say('Печатай ещё.',2.8,'cat-049');
+          say('Когда принтер просит добавки, он имеет в виду тебя.',2.8,'cat-049');
         }
       };
     }],
-    ['Зона тишины','Апчхи! Кажется, одного чиха тут маловато.',()=>{
+    ['Зона тишины','На мягких лапах я и мимо спящего шефа пройду.',()=>{
       const a=card(1320,1,'ДЕЛО'), d=door(106);
       start(257); shelf(1124,1503,1);
       const rug=mat(720,460,'ТИШИНА'), mute=pad(1320,0,'ОТБОЙ');
@@ -669,17 +696,17 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
       let t=0;
       return ()=>{
         if(!a.active && zone(490,950) && (p.jumped || p.landed || p.dir && p.ground && !p.crouch))
-          return kill('По тихому ковру пробежал маленький слон.',boss,'alert');
+          return kill('По тихому ковру пробежал маленький слон. Когда крадусь, животом почти касаюсь ворса.',boss,'alert','death-08-01');
         if(use(a)){
           reveal(mute);mute.red=true;sound('alert');boss.label='М-М?';
-          say('У папки есть будильник. Не трогай отбой!',2.8,'cat-052');
+          say('Будильник живёт в папке. Выключатель у соседей снизу.',2.8,g.alternate('cat-052','cat-311'));
         }
         if(!a.active)return;
         t+=dt;
         if(!mute.active){
-          if(t>.5)return kill('Зазвонила папка! Отбой был этажом ниже.',mute,'alert');
+          if(t>.5)return kill('Зазвонила папка! Отбой прямо под носом. Только полка между вами.',mute,'alert','death-08-02');
           if(use(mute,71)){
-            unlock(); t=0; boss.active=true; say('Крадись обратно!',2.8,'cat-054');
+            unlock(); t=0; boss.active=true; say('Шеф слышит каждый шаг. Кроме тех, что… апчхи!',2.8,'cat-054');
           }
           return;
         }
@@ -687,22 +714,22 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         const loud=t>=inhale && (t<quiet || t>=second && t<end);
         if(loud!==!!boss.loud){
           if(loud)burst(boss.x,boss.y-42,14,'dust');
-          sound(loud?'spring':'click');
+          sound(loud?'sneeze':'alert');
         }
         boss.loud=rug.safe=loud;
         boss.meter=t<inhale?t/inhale:t<quiet?(quiet-t)/sneeze:
           t<second?(t-quiet)/pause:max(0,(end-t)/sneeze);
         boss.label=t>=end?'ВИЖУ!':loud?'АПЧХИ!!!':'А-А-А…';rug.label=loud?'НЕ СЛЫШНО':'ТИШИНА';
-        if(t>=end&&t-dt<end)sound('voice','cat-313');
-        if(t>=end && p.x>=490)return kill('Шеф проснулся. На побег было ровно два чиха!',boss,'alert');
+        if(t>=end&&t-dt<end&&p.x<490)sound('voice','cat-313');
+        if(t>=end && p.x>=490)return kill('Шеф проснулся. Третьего «апчхи» я от него ещё ни разу не слышал.',boss,'alert','death-08-03');
         if(zone(490,950)){
-          if(p.crouch) return kill('Прижал папку к коленям. Она хрустит громче тебя!',boss,'paper');
+          if(p.crouch) return kill('Прижал папку к коленям. Во весь рост ты тише. Папка хоть не мнётся.',boss,'paper','death-08-04');
           if(!loud && (p.dir || !p.ground || p.landed))
-            return kill('На вдохе шеф слышит всё. Даже твои мысли.',boss,'alert',null,'Замри, пока шеф вдыхает.');
+            return kill('На вдохе шеф слышит всё. Между двумя чихами я даже хвостом не шевелю.',boss,'alert','death-08-05');
         }
       };
     }],
-    ['Озеленение','После полива даже полки пускают корни. Ненадолго.',()=>{
+    ['Озеленение','У лейки нос длинный. У фикуса зубы длиннее.',()=>{
       const plant=add('plant',845), water=pad(1362,0,'ПОЛИТЬ'); door(118);
       start(270);shelf(399,692,1);const top=shelf(729,968,2);shelf(1004,1226,1);
       const shelfLife=.36;
@@ -767,6 +794,7 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           oval(-28,22,15,9,ink);oval(-29,24,10,5,coral);
         });
       });hide(bee);bee.y=floor-78;
+      moving('buzz',bee);
       const feed=pad(552,1,'УДОБРИТЬ');hide(feed);
       const offspring=prop(552,1,(c,o,t,{local})=>{
         local(0,0,.1*sin(24*t),()=>window.drawProp(c,'plant',t,true),.35+min(g.dead*5,1.14));
@@ -775,22 +803,22 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
       return ()=>{
         if(use(can,66)){
           hide(can); sound('alert');reveal(bee); p.carry=true;
-          say('Пчела за нектаром. Оставайся повыше!');
+          say('Пчела на запах воды летит. Прямо к лейке.');
         }
         if(can.active && !bee.hidden){
           t+=dt;bee.x=839-max(0,t-.16)*890;
-          if(hit(bee,75,124))return kill('Тебя опылили. Пчела летит чуть выше пола.',bee,'alert','cat-060');
+          if(hit(bee,75,124))return kill('Тебя опылили. Под тумбой ни цветочка. Чего там делать пчеле?',bee,'alert','cat-060');
           if(bee.x<-97)hide(bee);
         }
         if(use(water)){
-          if(!can.active)return kill('Полив без лейки. Фикус пустил тебя на сок.',plant,'slam',null,'Сначала возьми лейку.');
+          if(!can.active)return kill('Полив без лейки. Кто тут с ручкой, с носом и с водой внутри?',plant,'slam','death-09-01');
           unlock();plant.active=true;reveal(feed);sound('spring');p.carry=false;
-          say('Теперь удобри! Короткая дорога через куст.',2.8,'cat-062');
+          say('После полива даже верхняя полка размокла.',2.8,'cat-062');
         }
         if(water.active){
           if(top.hidden){
             crack.age+=dt;
-            if(crack.age>2.7){reveal(top);sound('spring');burst(crack.x,crack.y,8);}
+            if(crack.age>2.7){reveal(top);sound('success');burst(crack.x,crack.y,8);}
           }else if(crack.hidden && on(crack,132)){
             reveal(crack);crack.age=0;sound('alert');
           }
@@ -801,12 +829,12 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
             }
           }
           if(near(plant,122) && p.y>floor-222)
-            return kill('Плотоядный фикус. Выше кроны не допрыгнет.',plant);
+            return kill('Плотоядный фикус. Над кроной есть мостик. Правда, на один скрип.',plant,'slam','death-09-02');
         }
-        if(on(feed,61)){hide(feed);reveal(offspring);return kill('Удобрение принято. Из тебя вырастет кактус.',feed,'paper','cat-064','Перепрыгни кнопку «Удобрить».');}
+        if(on(feed,61)){hide(feed);reveal(offspring);return kill('Удобрение принято. В списке удобрений я видел твою фамилию.',feed,'paper','cat-064');}
       };
     }],
-    ['Горячее кресло','Подвеска мягкая. Тормоза на твоей совести.',()=>{
+    ['Горячее кресло','Кресло служебное. Даже у меня на него права есть.',()=>{
       start(268);door(153,1);shelf(42,390,1);
       const key=card(1083,0,'ПРАВА');
       const fence=prop(889,0,(c,o,t,{box,line,oval,tag,gradient,light,ink,gold,white,coral})=>{
@@ -858,16 +886,18 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         });
       });hide(wires);
       const stop=mat(548,156,'СТОП');stop.safe=true;
+      moving('wheels',chair);
+      moving('fly',fence);
       let ride=0, t=0;
       return ()=>{
-        if(use(key))say('Права у тебя. Кресло впереди. Запрыгивай!',2.8,'cat-066');
+        if(use(key))say('У кресла нет дверей. Как я в него попадаю?',2.8,'cat-012');
         if(!ride){
           if(!near(chair,74))return;
           if(p.y>floor-61 && p.y<floor-22 && p.vy>0 && key.active){
             ride=1;chair.active=true;reveal(wires);sound('spring');
-            burst(chair.x,chair.y-65,16);say('Руки с руля. Выпрями спину!',2.8,'cat-067');
+            burst(chair.x,chair.y-65,16);say('Под той балкой я однажды оставил оба уха.',2.8,'cat-067');
           }else if(p.y>floor-31)
-            return kill(key.active?'Подвезли лицом по полу. Сиденье было выше!':'Вождение без прав. Конфисковали водителя.',chair,'slam',key.active?null:'cat-069',key.active?'Запрыгни на сиденье.':'Сначала возьми права.');
+            return kill(key.active?'Подвезли лицом по полу. Удобнее всего приземляться на мягкое.':'Вождение без прав. У этой мебели есть колёса. И своя автошкола.',chair,'slam',key.active?'death-10-01':'cat-069');
           else return;
         }
         t+=dt;
@@ -879,19 +909,20 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           else Object.assign(p,{x:chair.x-7,y:floor-61,vy:0,face:-1,run:0,ground:true});
         }
         if(near(fence,109) && !p.crouch && p.y<floor-30)
-          return kill('Кресло вписалось в габарит. Причёска — нет.',fence,'slam',null,'Присядь на сиденье.');
-        if(grounded())return kill('На полу 220 вольт и ни одной остановки.',wires,'zap');
+          return kill('Кресло вписалось в габарит. Я для таких поездок сворачиваюсь клубком.',fence,'slam','death-10-02');
+        if(grounded())return kill('На полу 220 вольт и ни одной остановки. От «Стопа» до полки — один кошачий прыжок.',wires,'zap','death-10-03');
         if(chair.x<=400 && !chair.crash){
           chair.crash=true;thud(chair);
-          if(ride===1)return kill('Автопилот паркуется до характерного хруста.',chair);
+          if(ride===1)return kill('Автопилот паркуется до характерного хруста. «Стоп» — моя остановка. Кресло едет дальше.',chair,'slam','death-10-04');
           unlock();
         }
       };
     }],
-    ['Свернуть всё','Двойной щелчок. Вторая половина обычно быстрее.',()=>{
+    ['Свернуть всё','Мышь тут охотится на меня. И всегда бьёт дважды.',()=>{
       const a=pad(1350,2,'СВЕРНУТЬ');door(143,1);
       start(340);shelf(37,262,1);shelf(805,1046,1);shelf(1085,1510,2);
       const popup=add('window',651,0,'НЕ ОТВЕЧАЕТ',{hidden:true});
+      moving('heavy',popup);
       const cross=pad(965,1,'×');cross.red=true;hide(cross);
       const cursor=prop(1350,2,(c,o,t,{local,line,shape,oval,light,gradient,ink,blue,white,coral})=>{
         const y=-73, r=o.lock?70:82+5*sin(t*21), color=o.lock?coral:blue;
@@ -921,28 +952,28 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
       return ()=>{
         if(use(a)){
           reveal(popup);sound('alert');reveal(cursor);
-          say('Спускайся сразу!',2.8,'cat-074');
+          say('Пока круг синий, он ходит за мной как хвост.',2.8,'cat-074');
         }
         if(!a.active)return;
         t+=dt;
         if(!popup.hidden){
           popup.y=min(floor,271+t*t*1140)+324*max(0,(t-closeAt+slide)/slide)**2;
-          if(hit(popup,277,294))return kill('Убит тяжёлым приложением. Оно не отвечает.',popup,'slam',null,'Держись подальше от падающего окна.');
+          if(hit(popup,277,294))return kill('Убит тяжёлым приложением. Окно само свернётся. Ему бы пару щелчков.',popup,'slam','death-11-01');
           if(!popup.active && popup.y===floor){thud(popup);popup.active=true;}
           if(t>=closeAt){
             hide(popup);reveal(cross); sound('paper');unlock();
-            say('Закрой последнюю вкладку.',2.8,'cat-076');
+            say('Всё уже закрыто. Кого ещё можно закрыть крестиком?',2.8,'cat-076');
           }
         }
         if(!cursor.hidden){
           const age=cursor.second?t-firstClick:t, lock=cursor.second?.26:.36, click=cursor.second?secondClick:firstClick;
           if(age<lock){cursor.x=p.x;cursor.y=p.y;}
-          else if(!cursor.lock){cursor.lock=true;sound('type');}
+          else if(!cursor.lock){cursor.lock=true;sound('alert');}
           cursor.raise=max(0,157*(1-(age/click)**4));
           if(age>=click){
             sound('click');burst(cursor.x,cursor.y-73);
             if(near(cursor,78) && abs(p.y-cursor.y)<104)
-              return kill('Курсор выбрал сотрудника. Красный круг — клик!',cursor,'zap');
+              return kill('Курсор выбрал сотрудника. Красный круг уже помнит, где ты был. А где ты будешь?',cursor,'zap','death-11-02');
             if(cursor.second)hide(cursor);
             else {
               cursor.second=true;cursor.lock=false;cursor.raise=157;
@@ -950,10 +981,10 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
             }
           }
         }
-        if(on(cross,70))return kill('Крестик закрыл тебя. На полу кнопок нет!',cross,'paper','cat-078');
+        if(on(cross,70))return kill('Крестик закрыл тебя. С пола до крестика даже лапой не дотянуться.',cross,'paper','cat-078');
       };
     }],
-    ['Дублёр','Копия повторяет даже поклоны. А потом импровизирует.',()=>{
+    ['Дублёр','На двоих один оклад. Кто кого теперь уволит?',()=>{
       start(273);door(125);
       shelf(350,625,1);shelf(670,930,2);shelf(975,1250,1);
       const a=pad(1340,0,'КОПИЯ'), left=pad(498,1,'УДАЛИТЬ'), right=pad(1102,1,'УДАЛИТЬ');
@@ -1027,25 +1058,26 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
         });
       },'',true);
       for(const o of [clone,left,right,merge,versus,mark])hide(o);
+      moving('paws',clone);
       const aim=.24;
       let t=0;
       return ()=>{
         if(use(a)){
           for(const o of [clone,left,right,merge,versus])reveal(o);
           versus.label='2 СОТРУДНИКА  •  1 ОКЛАД';
-          say('Встречайтесь на «Слить»! Красные кнопки ядовиты.');
+          say('Две красные кнопки. Интересно, кто нажмёт вторую?');
           sound('spring');
         }
         if(!a.active)return;
         if(!right.active){
           clone.x=1600-p.x;clone.y=p.y;
-          if(on(merge,63))return kill('До слияния надо удалить лишнего сотрудника.',merge,'zap');
-          if(near(clone,56))return kill('Встречный дубль! Удаление подтверждают поклоном.',clone,'paper');
+          if(on(merge,63))return kill('До слияния надо удалить лишнего сотрудника. Для двоих и кнопки парные. А эта одна.',merge,'zap','death-12-01');
+          if(near(clone,56))return kill('Встречный дубль! Даже издалека он отвечает поклоном на поклон.',clone,'paper','death-12-02');
           if(on(right,73)){
-            if(!p.crouch){say('Отдел сокращений требует поклон с двух сторон.');return;}
+            if(!p.crouch){say('Отдел сокращений интересуется, кто из вас ниже.');return;}
             use(right,73);hide(left);hide(right);clone.phase=1;clone.front=true;clone.label='Я ОРИГИНАЛ!';
             clone.y=height(1); versus.label='ДУБЛЬ 1  •  СОКРАЩЕНИЕ';sound('alert');
-            say('Держи кнопку!',2.8,'cat-084');
+            say('Сейчас он сметёт всё с полки. Под ней я бы поспал.',2.8,'cat-084');
           }
           return;
         }
@@ -1053,14 +1085,14 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
           t+=dt;
           if(clone.phase===1){
             clone.x=498+max(0,t-.1)*1270;
-            if(hit(clone,66,103))return kill('Копия вынесла оригинал. У тумбы есть низ!',clone,'paper','cat-085');
+            if(hit(clone,66,103))return kill('Копия вынесла оригинал. Если бы полка стала крышей, кто бы уцелел?',clone,'paper','cat-085');
             if(clone.x>1619){
               clone.phase=2;clone.y=floor;clone.x=1635;clone.label='СДАЧА!';
               versus.label='ДУБЛЬ 2  •  ПЕРЕРАБОТКА';sound('alert');
             }
           }else if(clone.phase===2){
             clone.x-=dt*1200;
-            if(hit(clone,68,93))return kill('Вернулся за премией. Теперь бьёт по нижнему этажу!',clone);
+            if(hit(clone,68,93))return kill('Вернулся за премией. Обратно он бежит по полу. А полка освободилась.',clone,'slam','death-12-03');
             if(clone.x<235){
               t=0;clone.phase=3;clone.label='АВРАЛ!';
               versus.label='ДУБЛЬ 3  •  УВОЛЬНЕНИЕ';
@@ -1072,16 +1104,15 @@ window.part1=function({g,p,dt,add,shelf,door,start,zone,on,near,use,unlock,kill,
             const u=min(1,max(0,(t-aim)/.4));
             clone.x=235+(mark.x-235)*u;
             clone.y=floor+(mark.y-floor)*u-363*4*u*(1-u);
-            if(hit(clone,73,102))return kill('Дублёр занял твоё место. Уходи с красной метки!',clone);
+            if(hit(clone,73,102))return kill('Дублёр занял твоё место. Куда он сядет, когда метка перестанет за тобой бегать?',clone,'slam','death-12-04');
             if(u===1){
               thud(clone);burst(clone.x,clone.y-70,36,'red');hide(clone);hide(mark);
-              versus.done=true;versus.label='ОКЛАД ТВОЙ';say('Остался один! Теперь можешь слить изменения.');
+              versus.done=true;versus.label='ОКЛАД ТВОЙ';sound('success');say('Один сотрудник, один оклад. Сколько кнопок осталось?');
             }
           }
         }
-        merge.lit=g.advice && clone.hidden;
         if(on(merge,63)){
-          if(!clone.hidden)return kill('Нельзя сливать изменения во время драки!',merge,'zap');
+          if(!clone.hidden)return kill('Нельзя сливать изменения во время драки! Оклад достанется тому, кто переживёт все три дубля.',merge,'zap','death-12-05');
           if(use(merge,63)){unlock(); hide(versus);sound('voice','cat-090');}
         }
       };
